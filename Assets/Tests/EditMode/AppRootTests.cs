@@ -112,7 +112,7 @@ namespace Frogs.Unity.EditModeTests
                 AssertViewUnder<GameOverScreenView>(root.RootFor(CoreScreen.GameOver));
                 AssertViewUnder<HowToPlayScreenView>(root.RootFor(CoreScreen.HowToPlay));
 
-                AssertViewUnder<RollAndCardDialogView>(root.RootFor(Dialog.TurnPanel));
+                AssertViewUnder<TurnPanelView>(root.RootFor(Dialog.TurnPanel));
                 AssertViewUnder<WorkingOutGridView>(root.RootFor(Dialog.TurnPanel));
                 AssertViewUnder<AnswerResultDialogView>(root.RootFor(Dialog.AnswerResult));
                 AssertViewUnder<PlayerWonDialogView>(root.RootFor(Dialog.PlayerWon));
@@ -208,25 +208,42 @@ namespace Frogs.Unity.EditModeTests
                 StartAGame(root);
                 var game = root.CurrentGame;
 
-                // Roll -> roll and card.
+                // The board's Roll opens the turn panel in Ready, and rolls
+                // nothing: turn-panel.md TP-1.
                 Tap(root.Board.RollButton);
 
                 Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
-                Assert.That(game.Phase, Is.EqualTo(TurnPhase.RolledAndCardDrawn), "Core rolled, not the dialog");
-                Assert.That(
-                    root.RollAndCard.MultiplicandText.text, Is.EqualTo(game.DrawnCard.Multiplicand.ToString()),
-                    "the dialog is reading the card Core drew");
-                Assert.That(root.Board.RollButton.IsDisabled, Is.True, "a double-tap cannot roll twice");
+                Assert.That(root.TurnPanel.Phase, Is.EqualTo(TurnPanelPhase.Ready));
+                Assert.That(game.Phase, Is.EqualTo(TurnPhase.WaitingToRoll), "the board's Roll opens the panel; it does not roll");
+                Assert.That(root.Board.RollButton.IsDisabled, Is.True, "a double-tap cannot open it twice");
 
-                // Solve it -> the working-out grid, on that same card.
-                var card = game.DrawnCard;
-                Tap(root.RollAndCard.SolveItButton);
-
+                // TP-9: back is inert in Ready.
+                root.HandleBackButton();
                 Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
+
+                // The panel's Roll -> Core rolls, and the panel tumbles.
+                Tap(root.TurnPanel.RollButton);
+
+                Assert.That(game.Phase, Is.EqualTo(TurnPhase.RolledAndCardDrawn), "Core rolled, not the panel");
+                Assert.That(root.TurnPanel.Phase, Is.EqualTo(TurnPanelPhase.Rolling));
+                Assert.That(root.TurnPanel.DieFace, Is.EqualTo(game.DrawnTumble[0]), "the panel is reading the tumble Core drew");
+
+                // And in Rolling.
+                root.HandleBackButton();
+                Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
+                Assert.That(game.Phase, Is.EqualTo(TurnPhase.RolledAndCardDrawn));
+
+                // The tumble runs out -> the working-out grid, on that same card.
+                var card = game.DrawnCard;
+                root.TurnPanel.Advance(LongEnough);
+
+                Assert.That(root.TurnPanel.DieFace, Is.EqualTo(game.DrawnRoll.Face), "the die settled on the rolled face");
+                Assert.That(root.TurnPanel.Phase, Is.EqualTo(TurnPanelPhase.Solving));
+                Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel), "one dialog for the whole turn");
                 Assert.That(game.Phase, Is.EqualTo(TurnPhase.Answering));
                 Assert.That(
                     root.WorkingOutGrid.CardReadoutText.text, Does.Contain(card.Multiplicand.ToString()),
-                    "the grid opened on the card the dialog showed");
+                    "the grid opened on the card Core drew");
 
                 // Check it -> the answer result, with Core's own verdict.
                 TypeAnswer(root.WorkingOutGrid, card.Product);
@@ -248,6 +265,17 @@ namespace Frogs.Unity.EditModeTests
                 Assert.That(
                     root.Board.TurnBannerText.text, Does.Contain(FrogColour.Blue.ToString()),
                     "the board redrew for whoever is next");
+
+                // The next turn opens on the turn panel, not on last turn's
+                // grid: the two share the one Dialog.TurnPanel root, and the
+                // grid drawn after the panel would otherwise cover it.
+                Tap(root.Board.RollButton);
+
+                Assert.That(root.TurnPanel.Dialog.IsOpen, Is.True);
+                Assert.That(root.TurnPanel.Phase, Is.EqualTo(TurnPanelPhase.Ready));
+                Assert.That(root.WorkingOutGrid.Dialog.IsOpen, Is.False, "last turn's grid is not left over the panel");
+                Assert.That(root.WorkingOutGrid.Dialog.CanvasGroup.alpha, Is.EqualTo(0f), "nor drawn");
+                Assert.That(root.WorkingOutGrid.Dialog.CanvasGroup.blocksRaycasts, Is.False, "nor in the way of a tap");
             }
             finally
             {
@@ -265,9 +293,7 @@ namespace Frogs.Unity.EditModeTests
                 StartAGame(root);
                 var game = root.CurrentGame;
 
-                Tap(root.Board.RollButton);
-                var card = game.DrawnCard;
-                Tap(root.RollAndCard.SolveItButton);
+                var card = RollToTheGrid(root, game);
 
                 // Wrong by one, which on the Start log costs nothing —
                 // docs/specs/reference: the Start log is a floor.
@@ -385,9 +411,7 @@ namespace Frogs.Unity.EditModeTests
 
                 for (var turn = 0; turn < MaxTurns && !game.FrogJustHome.HasValue; turn++)
                 {
-                    Tap(root.Board.RollButton);
-                    var card = game.DrawnCard;
-                    Tap(root.RollAndCard.SolveItButton);
+                    var card = RollToTheGrid(root, game);
                     TypeAnswer(root.WorkingOutGrid, card.Product);
                     Tap(root.WorkingOutGrid.CheckItButton);
                     Tap(root.AnswerResult.NextTurnButton);
@@ -664,10 +688,7 @@ namespace Frogs.Unity.EditModeTests
         // null if the turn landed nobody home.
         static string PlayOneTurnCorrectly(AppRoot root, Game game)
         {
-            Tap(root.Board.RollButton);
-            var card = game.DrawnCard;
-
-            Tap(root.RollAndCard.SolveItButton);
+            var card = RollToTheGrid(root, game);
 
             TypeAnswer(root.WorkingOutGrid, card.Product);
             Tap(root.WorkingOutGrid.CheckItButton);
@@ -683,6 +704,21 @@ namespace Frogs.Unity.EditModeTests
             var headline = root.PlayerWon.HeadlineText.text;
             Tap(root.PlayerWon.HandOnButton);
             return headline;
+        }
+
+        // The board's Roll, the panel's Roll, and a tap to skip the tumble —
+        // what a player who has seen it forty times does. Returns the card
+        // Core drew.
+        static Card RollToTheGrid(AppRoot root, Game game)
+        {
+            Tap(root.Board.RollButton);
+            Tap(root.TurnPanel.RollButton);
+
+            var eventData = new PointerEventData(null);
+            root.TurnPanel.PanelSkipCatcher.OnPointerDown(eventData);
+            root.TurnPanel.PanelSkipCatcher.OnPointerClick(eventData);
+
+            return game.DrawnCard;
         }
 
         static void TypeAnswer(WorkingOutGridView view, int answer)

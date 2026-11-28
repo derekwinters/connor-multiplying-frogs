@@ -14,8 +14,10 @@ can still be read, and so links to its invariants keep working.
 > grid instead of being left behind in the previous dialog. That is Derek's
 > redesign, agreed with a prototype on
 > [#402](https://github.com/derekwinters/connor-multiplying-frogs/issues/402).
-> Everything below the line describes the retired dialog as it was built. It
-> still is built, until the turn panel's build issues replace it.
+> Everything below the line describes the retired dialog as it was built.
+> Its views were removed in
+> [#405](https://github.com/derekwinters/connor-multiplying-frogs/issues/405),
+> when the turn panel's Ready and Rolling phases replaced them.
 
 ## Where this page's decisions went
 

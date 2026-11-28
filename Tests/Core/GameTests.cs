@@ -117,6 +117,83 @@ namespace Frogs.Core.Tests
             Assert.That(game.DrawnCard.Multiplicand, Is.GreaterThan(0));
         }
 
+        // docs/specs/ui/turn-panel.md § Behaviour, Ready → Rolling: "Core
+        // rolls the die and draws the card, then hands the view the rolled
+        // face, the drawn card and the tumble's 30 faces." The view cannot
+        // reach the game's Rng, so the tumble has to come out of RollDie.
+        [Test]
+        public void RollingTheDie_HandsOverTheTumble_EndingOnTheRolledFace()
+        {
+            var game = new Game(FourFrogRoster(), Seed);
+
+            game.RollDie();
+
+            Assert.That(game.DrawnTumble, Has.Count.EqualTo(DieTumble.DefaultFaceCount));
+            Assert.That(game.DrawnTumble.Last(), Is.EqualTo(game.DrawnRoll.Face), "TP-3: the last face is the rolled face");
+        }
+
+        // The count is the caller's: Core reads no layout constant
+        // (turn-panel.md: "The count is an argument").
+        [Test]
+        public void RollingTheDie_ShowsAsManyTumbleFacesAsTheCallerAsks()
+        {
+            var game = new Game(FourFrogRoster(), Seed);
+
+            game.RollDie(tumbleFaceCount: 5);
+
+            Assert.That(game.DrawnTumble, Has.Count.EqualTo(5));
+            Assert.That(game.DrawnTumble.Last(), Is.EqualTo(game.DrawnRoll.Face));
+        }
+
+        // turn-panel.md#invariants: the tumble's faces come from Core, "handed
+        // the roll that was already made and the same seeded Rng" — drawn
+        // after the roll and the card, so the face and the card are exactly
+        // what they were before the tumble existed.
+        [Test]
+        public void TheTumble_ComesFromTheGamesOwnSeededRng_AfterTheRollAndTheCard()
+        {
+            var game = new Game(FourFrogRoster(), Seed);
+            game.RollDie();
+
+            var replay = Rng.FromSeed(Seed);
+            var roll = Roll.Draw(replay);
+            var card = Card.Draw(roll.Pile, replay);
+            var tumble = DieTumble.For(roll, replay);
+
+            Assert.That(game.DrawnRoll.Face, Is.EqualTo(roll.Face));
+            Assert.That(game.DrawnCard.Multiplicand, Is.EqualTo(card.Multiplicand));
+            Assert.That(game.DrawnCard.Multiplier, Is.EqualTo(card.Multiplier));
+            Assert.That(game.DrawnTumble, Is.EqualTo(tumble));
+        }
+
+        [Test]
+        public void ATumbleOfNoFaces_IsRefused_BeforeAnythingIsDrawn()
+        {
+            var game = new Game(FourFrogRoster(), Seed);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => game.RollDie(tumbleFaceCount: 0));
+
+            Assert.That(game.Phase, Is.EqualTo(TurnPhase.WaitingToRoll), "the turn has not started");
+            Assert.That(game.DrawnRoll, Is.Null, "nothing was half-drawn");
+            Assert.That(game.DrawnCard, Is.Null);
+        }
+
+        [Test]
+        public void ThereIsNoTumble_BeforeTheRoll_OrAfterTheTurnHasBeenHandedOn()
+        {
+            var game = new Game(FourFrogRoster(), Seed);
+
+            Assert.That(game.DrawnTumble, Is.Null, "nothing has been rolled yet");
+
+            game.RollDie();
+            game.BeginAnswering();
+            game.ShowResult();
+            game.BeginHandOff();
+            game.CompleteHandOff();
+
+            Assert.That(game.DrawnTumble, Is.Null, "the next turn has not rolled yet");
+        }
+
         [Test]
         public void CompletingHandOff_AdvancesTheActiveFrog_AndResetsItsPhaseToWaitingToRoll()
         {
