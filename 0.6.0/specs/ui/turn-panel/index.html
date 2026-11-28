@@ -1286,10 +1286,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#built-so-far" class="md-nav__link">
+  <a href="#how-solving-is-wired" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Built so far
+        How Solving is wired
       
     </span>
   </a>
@@ -2480,10 +2480,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#built-so-far" class="md-nav__link">
+  <a href="#how-solving-is-wired" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Built so far
+        How Solving is wired
       
     </span>
   </a>
@@ -3354,8 +3354,9 @@ is a <code>TurnPanelPhase</code> (<code>Ready</code>, <code>Rolling</code>, <cod
 that starts in <code>Ready</code> and refuses any move except one step forward. Missing
 out a phase, stepping back, staying put and going past <code>Solving</code> are all
 refused. A tap to <a href="#tp-8">skip the animation</a> obeys the rule too. It can only
-happen once <code>Roll</code> has been pressed, so it is always the one step from
-<code>Rolling</code> to <code>Solving</code>.</p>
+happen once <code>Roll</code> has been pressed, so it is either the one step from
+<code>Rolling</code> to <code>Solving</code>, or, once the move into Solving has begun, no step at
+all (<a href="#how-solving-is-wired">how Solving is wired</a>).</p>
 <p>The tumble's faces (<a href="#tp-3">TP-3</a>) come from <code>DieTumble.For(roll, rng,
 DieTumbleFaceCount)</code> in <code>Core</code> (#403). It is handed the roll that was already
 made and the same seeded <code>Rng</code>, and returns the faces in the order the die
@@ -3371,18 +3372,29 @@ roll, then the card, then the tumble, in that order, from the game's seeded
 <code>DrawnCard</code>. Drawing the tumble last means the face and the card a seed deals
 are the ones it dealt before the tumble existed. The panel passes
 <code>DieTumbleFaceCount</code> in, so <code>Core</code> still reads no layout constant.</p>
-<h3 id="built-so-far">Built so far<a class="headerlink" href="#built-so-far" title="Link to this section">&para;</a></h3>
-<p>Ready and Rolling are built
-(<a href="https://github.com/derekwinters/connor-multiplying-frogs/issues/405">#405</a>):
-the header, the three face-down pile cards, the die, <code>Roll</code>, the tumble and its
-jiggle, the rest on the rolled face, the glow, the hint and the skip. The move
-into Solving (<a href="#tp-6">TP-6</a>, <a href="#tp-7">TP-7</a>) and Solving itself are
-<a href="https://github.com/derekwinters/connor-multiplying-frogs/issues/406">#406</a>'s.
-<strong>Until #406 lands</strong>, when the die has rested for <code>DieSettleHold</code>, or a tap
-skips, the panel closes and the existing
-<a href="../working-out-grid/">working-out grid</a> opens in its place, still under the
-one <code>Dialog.TurnPanel</code>, so a turn can be played end to end. The card is not
-picked up or turned over yet, and the grid still shows its readout pill.</p>
+<h3 id="how-solving-is-wired">How Solving is wired<a class="headerlink" href="#how-solving-is-wired" title="Link to this section">&para;</a></h3>
+<p>Solving begins when the card is picked up, which is the moment the die has
+rested for <code>DieSettleHold</code>. At that step the panel moves <code>Core</code>'s <code>TurnPanel</code>
+to <code>Solving</code> and asks the turn to begin answering
+(<code>ITurnPanelTurn.BeginAnswering</code>, #406). That moves the game to <code>Answering</code>
+and hands back the drawn card. The panel writes the card's problem on its
+front and deals the same card to the grid, behind the grid's fade, before
+either can be seen. The pick-up, the turn-over and the phase reveal then play
+inside <code>Solving</code>, from the panel's one clock.</p>
+<p>A tap to skip during that move jumps the clock to the settled state and
+takes no step in <code>Core</code>, because the panel is already in <code>Solving</code>. A tap
+during Rolling takes the one step from <code>Rolling</code> to <code>Solving</code> and settles in
+the same moment. Either way, the grid takes no tap until the panel has
+settled.</p>
+<p>The grid is the <a href="../working-out-grid/">working-out grid</a> as it was, a child of
+the panel and laid over the whole of it, so it measures its regions from the
+panel's edges exactly as this page does. The card readout pill is gone from
+the code as well as from this page.</p>
+<p><strong>The flip is drawn without perspective.</strong> The app's canvas is an overlay
+canvas, which draws everything flat, so the turn about the card's vertical
+axis is drawn as its width going to nothing and coming back.
+<code>PileCardFlipPerspective</code> is not built. Whether it should be is
+<a href="https://github.com/derekwinters/connor-multiplying-frogs/issues/542">#542</a>.</p>
 <p>A tap counts as a skip only when it both starts and ends on the panel or the
 scrim. The press on the panel's <code>Roll</code> ends in a click that reaches the panel
 behind it, and that click is not a tap anywhere: counting it would skip the

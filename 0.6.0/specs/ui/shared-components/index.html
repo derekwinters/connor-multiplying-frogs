@@ -4739,10 +4739,17 @@ front). Every problem fits: no pile deals anything wider than three digits over
 <tr>
 <td>Perspective for the flip</td>
 <td><code>PileCardFlipPerspective</code></td>
-<td>2400 px from the canvas</td>
+<td>2400 px from the canvas. <strong>Not built</strong>: see below</td>
 </tr>
 </tbody>
 </table>
+<p><strong>The built flip has no perspective (#406).</strong> The app draws on an overlay
+canvas, which has no camera and draws everything flat. On it, a turn about
+the card's own vertical axis is the card's width going to nothing and coming
+back, with both edges the same height, so that is how the card flips. Every
+other row in this table is built as written. Whether the flip should have its
+perspective, and how, is
+<a href="https://github.com/derekwinters/connor-multiplying-frogs/issues/542">#542</a>.</p>
 <h4 id="the-proportions-are-derived-not-chosen">The proportions are derived, not chosen<a class="headerlink" href="#the-proportions-are-derived-not-chosen" title="Link to this section">&para;</a></h4>
 <p>Call the card's short side <code>S</code>, its long side <code>L</code>, and the gap between piles <code>G</code>.
 Three landscape cards stacked in a column, <code>G</code> apart, cover <code>L</code> across and
