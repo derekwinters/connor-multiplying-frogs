@@ -265,7 +265,7 @@ namespace Frogs.Unity.EditModeTests
             foreach (var tapTheScrim in new[] { true, false })
             {
                 var router = new ScreenRouter();
-                router.OpenDialog(Frogs.Core.Dialog.RollAndCard);
+                router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
 
                 var presses = 0;
                 var view = CreateView(WorkedExample(), router);
@@ -285,7 +285,7 @@ namespace Frogs.Unity.EditModeTests
 
                     // Skipping the animation is not answering the card.
                     Assert.That(presses, Is.EqualTo(0));
-                    Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.RollAndCard), "still on this dialog");
+                    Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.TurnPanel), "still on this dialog");
                 }
                 finally
                 {
@@ -298,7 +298,7 @@ namespace Frogs.Unity.EditModeTests
         public void SolveIt_OpensTheWorkingOutGridExactlyOnce_AndHardwareBackDoesNothingAtAll()
         {
             var router = new ScreenRouter();
-            router.OpenDialog(Frogs.Core.Dialog.RollAndCard);
+            router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
 
             var presses = 0;
             var view = CreateView(WorkedExample(), router);
@@ -314,7 +314,7 @@ namespace Frogs.Unity.EditModeTests
                 // drawn card.
                 router.HandleBack();
 
-                Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.RollAndCard), "back does not dismiss");
+                Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.TurnPanel), "back does not dismiss");
                 Assert.That(presses, Is.EqualTo(0), "back does not press `Solve it` either");
                 Assert.That(view.Dialog.IsOpen, Is.True);
 
@@ -338,7 +338,7 @@ namespace Frogs.Unity.EditModeTests
                 Tap(view.SolveItButton);
 
                 Assert.That(presses, Is.EqualTo(1), "acts on release, exactly once");
-                Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.WorkingOutGrid), "the only way out");
+                Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.TurnPanel), "the only way out");
             }
             finally
             {

@@ -302,7 +302,7 @@ namespace Frogs.Unity.EditModeTests
             // the workaround the report describes rather than a preference.
             var turn = Turn(Pile.Easy);
             var router = new ScreenRouter();
-            router.OpenDialog(Frogs.Core.Dialog.WorkingOutGrid);
+            router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
 
             var view = CreateView(turn, router);
 
@@ -483,7 +483,7 @@ namespace Frogs.Unity.EditModeTests
             // answer up under the columns is the player's job.
             var turn = Turn(Pile.Easy);
             var router = new ScreenRouter();
-            router.OpenDialog(Frogs.Core.Dialog.WorkingOutGrid);
+            router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
 
             var view = CreateView(turn, router);
 
@@ -656,7 +656,7 @@ namespace Frogs.Unity.EditModeTests
         {
             var turn = Turn(Pile.Easy);
             var router = new ScreenRouter();
-            router.OpenDialog(Frogs.Core.Dialog.WorkingOutGrid);
+            router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
 
             var view = CreateView(turn, router);
             var submitted = new List<int>();
@@ -704,7 +704,7 @@ namespace Frogs.Unity.EditModeTests
         {
             var turn = Turn(Pile.Hard);
             var router = new ScreenRouter();
-            router.OpenDialog(Frogs.Core.Dialog.WorkingOutGrid);
+            router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
 
             var view = CreateView(turn, router);
 
@@ -717,7 +717,7 @@ namespace Frogs.Unity.EditModeTests
 
                 router.HandleBack();
 
-                Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.WorkingOutGrid), "back does not dismiss");
+                Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.TurnPanel), "back does not dismiss");
                 Assert.That(view.Dialog.IsOpen, Is.True);
                 Assert.That(CellTexts(view), Is.EqualTo(before), "and changes no cell");
                 Assert.That(turn.Submitted, Is.Empty, "back does not press `Check it` either");
@@ -2054,7 +2054,7 @@ namespace Frogs.Unity.EditModeTests
             // that comes next. Nothing here calls a handler by hand.
             var turn = Turn(Pile.Easy);
             var router = new ScreenRouter();
-            router.OpenDialog(Frogs.Core.Dialog.WorkingOutGrid);
+            router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
 
             var screen = new TappableScreen(turn, router);
 

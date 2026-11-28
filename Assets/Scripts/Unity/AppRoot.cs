@@ -471,8 +471,8 @@ namespace Frogs.Unity
             _gameOver = AddView<GameOverScreenView>(RootFor(CoreScreen.GameOver));
             _howToPlay = AddView<HowToPlayScreenView>(RootFor(CoreScreen.HowToPlay));
 
-            _rollAndCard = AddView<RollAndCardDialogView>(RootFor(Dialog.RollAndCard));
-            _workingOutGrid = AddView<WorkingOutGridView>(RootFor(Dialog.WorkingOutGrid));
+            _rollAndCard = AddView<RollAndCardDialogView>(RootFor(Dialog.TurnPanel));
+            _workingOutGrid = AddView<WorkingOutGridView>(RootFor(Dialog.TurnPanel));
             _answerResult = AddView<AnswerResultDialogView>(RootFor(Dialog.AnswerResult));
             _playerWon = AddView<PlayerWonDialogView>(RootFor(Dialog.PlayerWon));
             _settings = AddView<SettingsDialogView>(RootFor(Dialog.Settings));
@@ -666,7 +666,7 @@ namespace Frogs.Unity
             _game.RollDie();
 
             _rollAndCard.Initialize(new GameRollAndCardReadout(_game), _router);
-            _router.OpenDialog(Dialog.RollAndCard);
+            _router.OpenDialog(Dialog.TurnPanel);
         }
 
         // `Solve it`. The dialog has already asked the router for the grid by
@@ -788,7 +788,7 @@ namespace Frogs.Unity
 
         // --- The clock ------------------------------------------------------------
 
-        // Four of the six dialogs have no Update of their own, so their
+        // Four of the six dialog views have no Update of their own, so their
         // shared Dialog's cross-fade in has nothing advancing it and they would
         // open at zero opacity and stay there. The other two run their own
         // entering and hand-off sequences from their own Update and must not be
@@ -804,7 +804,7 @@ namespace Frogs.Unity
 
             switch (dialog.Value)
             {
-                case Dialog.WorkingOutGrid:
+                case Dialog.TurnPanel:
                     _workingOutGrid.Dialog.AdvanceFade(deltaSeconds);
                     break;
 

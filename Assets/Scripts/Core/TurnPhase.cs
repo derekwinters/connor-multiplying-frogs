@@ -2,11 +2,16 @@ namespace Frogs.Core
 {
     /// <summary>
     /// One of the five moments a turn is in, in the fixed order a turn moves
-    /// through them — docs/specs/ui/game-board.md#behaviour: "`Roll` → roll
-    /// and card → working-out grid → answer result → back here with the frog
-    /// moved and the turn passed to the next frog in order," and CONTEXT.md's
-    /// definition of hand-off ("the board is on screen during a hand-off and
-    /// not during the rest of a turn").
+    /// through them — docs/specs/ui/game-board.md#behaviour (`Roll` → the
+    /// turn panel → answer result → back on the board with the frog moved and
+    /// the turn passed to the next frog in order) and CONTEXT.md's definition
+    /// of hand-off ("the board is on screen during a hand-off and not during
+    /// the rest of a turn").
+    ///
+    /// <see cref="RolledAndCardDrawn"/> and <see cref="Answering"/> both
+    /// happen inside the one [turn panel](docs/specs/ui/turn-panel.md), its
+    /// <see cref="TurnPanelPhase.Rolling"/> and <see cref="TurnPanelPhase.Solving"/>
+    /// phases; they used to be two dialogs (#404).
     ///
     /// A <see cref="Game"/> only ever moves one step forward through this
     /// order; it never skips a phase and never goes backwards. Grading an
@@ -20,14 +25,17 @@ namespace Frogs.Core
         WaitingToRoll,
 
         /// <summary>
-        /// [Roll and card](docs/specs/ui/roll-and-card.md): the die has
-        /// landed, the pile is fixed, the card is on screen.
+        /// The [turn panel](docs/specs/ui/turn-panel.md)'s
+        /// <see cref="TurnPanelPhase.Rolling"/> phase: Core has rolled and
+        /// drawn, the die tumbles and lands, the drawn pile glows.
         /// </summary>
         RolledAndCardDrawn,
 
         /// <summary>
-        /// [Working-out grid](docs/specs/ui/working-out-grid.md): the grid
-        /// and its keypad, filling in the answer row.
+        /// The [turn panel](docs/specs/ui/turn-panel.md)'s
+        /// <see cref="TurnPanelPhase.Solving"/> phase: the drawn card turned
+        /// over, and the working-out grid and its keypad filling in the
+        /// answer row, in the same dialog.
         /// </summary>
         Answering,
 

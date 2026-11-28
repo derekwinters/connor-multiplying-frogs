@@ -55,7 +55,7 @@ namespace Frogs.Unity.Views
     /// the roll-and-card dialog: by this view adding no handler at all and
     /// nominating no least-destructive button on the shared Dialog. The router
     /// (#213) already knows back does nothing over
-    /// <see cref="Frogs.Core.Dialog.WorkingOutGrid"/>; a second handler here
+    /// <see cref="Frogs.Core.Dialog.TurnPanel"/>; a second handler here
     /// could only disagree with it.
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
