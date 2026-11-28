@@ -518,6 +518,15 @@ refused. A tap to [skip the animation](#tp-8) obeys the rule too. It can only
 happen once `Roll` has been pressed, so it is always the one step from
 `Rolling` to `Solving`.
 
+The tumble's faces ([TP-3](#tp-3)) come from `DieTumble.For(roll, rng,
+DieTumbleFaceCount)` in `Core` (#403). It is handed the roll that was already
+made and the same seeded `Rng`, and returns the faces in the order the die
+shows them, the last being the rolled face. It walks backwards from that face,
+choosing each earlier face from the four that are neither the face after it
+nor its opposite, each equally likely. The count is an argument, so `Core`
+reads no layout constant; when it is left out it is 30, the value
+`DieTumbleFaceCount` has here. A count below 1 is refused.
+
 ### What the corners do
 
 The turned-over card's corner is `PileCardRadius` × 9/5 = 46.8 px, and the
