@@ -55,6 +55,7 @@ namespace Frogs.Core
         TurnPhase _phase;
         Roll _drawnRoll;
         Card _drawnCard;
+        IReadOnlyList<int> _drawnTumble;
         bool _endedDeliberately;
         FrogColour? _frogJustHome;
         readonly List<FrogColour> _finishingOrder = new List<FrogColour>();
@@ -234,6 +235,22 @@ namespace Frogs.Core
         }
 
         /// <summary>
+        /// The faces the die shows as it tumbles to <see cref="DrawnRoll"/>,
+        /// the last being the rolled face — docs/specs/ui/turn-panel.md#tp-3.
+        /// From <see cref="TurnPhase.RolledAndCardDrawn"/> onward; null before
+        /// the first roll of a turn.
+        ///
+        /// It is drawn by <see cref="RollDie"/>, from this game's own seeded
+        /// generator, after the roll and the card, because the tumble is a
+        /// readout of a roll that already exists and the view that plays it
+        /// never touches a generator (turn-panel.md#invariants).
+        /// </summary>
+        public IReadOnlyList<int> DrawnTumble
+        {
+            get { return _drawnTumble; }
+        }
+
+        /// <summary>
         /// The frog that would become active next — turn order, skipping any
         /// frog that is home — without changing anything. This is the fact
         /// docs/specs/ui/answer-result.md's button label needs while the
@@ -409,17 +426,34 @@ namespace Frogs.Core
 
         /// <summary>
         /// Opens the turn: draws the roll and the card it sends the turn to,
-        /// from this game's own seeded generator and nothing else. Moves the
-        /// phase from <see cref="TurnPhase.WaitingToRoll"/> to
+        /// from this game's own seeded generator and nothing else, and then
+        /// the <paramref name="tumbleFaceCount"/> faces the die shows on its
+        /// way to that roll (<see cref="DrawnTumble"/>). Moves the phase from
+        /// <see cref="TurnPhase.WaitingToRoll"/> to
         /// <see cref="TurnPhase.RolledAndCardDrawn"/>.
+        ///
+        /// The count is the caller's — the turn panel's
+        /// <c>DieTumbleFaceCount</c> — so Core reads no layout constant.
         /// </summary>
         /// <exception cref="InvalidOperationException">The turn is not waiting to roll.</exception>
-        public void RollDie()
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="tumbleFaceCount"/> is below 1.</exception>
+        public void RollDie(int tumbleFaceCount = DieTumble.DefaultFaceCount)
         {
             RequirePhase(TurnPhase.WaitingToRoll);
 
+            // Refused before anything is drawn, so a bad count never leaves a
+            // turn half-rolled.
+            if (tumbleFaceCount < 1)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(tumbleFaceCount),
+                    tumbleFaceCount,
+                    $"a tumble shows at least the rolled face; {tumbleFaceCount} faces is not a tumble.");
+            }
+
             _drawnRoll = Roll.Draw(_rng);
             _drawnCard = Card.Draw(_drawnRoll.Pile, _rng);
+            _drawnTumble = DieTumble.For(_drawnRoll, _rng, tumbleFaceCount);
             _phase = TurnPhase.RolledAndCardDrawn;
         }
 
@@ -508,6 +542,7 @@ namespace Frogs.Core
             _phase = TurnPhase.WaitingToRoll;
             _drawnRoll = null;
             _drawnCard = null;
+            _drawnTumble = null;
         }
 
         void RequirePhase(TurnPhase required)
