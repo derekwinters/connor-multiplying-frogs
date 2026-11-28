@@ -4,7 +4,7 @@ using Frogs.Core;
 using UnityEngine;
 using UnityEngine.UI;
 // UnityEngine.UI also declares a Button type — the same collision
-// WorkingOutGridView.cs and RollAndCardDialogView.cs work around — so the
+// WorkingOutGridView.cs and TurnPanelView.cs work around — so the
 // shared components are pulled in by explicit alias, and a bare `Button`,
 // `ButtonKind`, `DialogPanel`, `FrogColours` or `PlayerChip` in this file
 // always means the shared component's.
@@ -420,7 +420,7 @@ namespace Frogs.Unity.Views
         /// — then opens it.
         ///
         /// The board and the router are optional for the same reason
-        /// <c>RollAndCardDialogView.Initialize</c>'s router is: a test that
+        /// <c>TurnPanelView.Initialize</c>'s router is: a test that
         /// only cares what the dialog draws should not have to hand it a whole
         /// board and a navigation graph.
         /// </summary>
@@ -508,7 +508,7 @@ namespace Frogs.Unity.Views
         /// method of its own, rather than reachable only through
         /// <see cref="Update"/>, so an EditMode test can drive the four steps
         /// on a clock it controls — the same reasoning as
-        /// <c>RollAndCardDialogView.Advance</c>.
+        /// <c>TurnPanelView.Advance</c>.
         /// </summary>
         public void Advance(float deltaSeconds)
         {

@@ -4,7 +4,7 @@ using Frogs.Core;
 using UnityEngine;
 using UnityEngine.UI;
 // UnityEngine.UI also declares a Button type — the same collision
-// RollAndCardDialogView.cs and GameBoardScreenView.cs work around — so the
+// TurnPanelView.cs and GameBoardScreenView.cs work around — so the
 // shared components are pulled in by explicit alias, and a bare `Button`,
 // `ButtonKind`, `DialogPanel`, `FrogColours` or `PlayerChip` in this file
 // always means the shared component's.
@@ -154,13 +154,13 @@ namespace Frogs.Unity.Views
         const string HardPileName = "hard pile";
 
         // No imported font — matches Button.cs's, PlayerChip.cs's,
-        // DialogPanel.cs's and RollAndCardDialogView.cs's own choice, for the
+        // DialogPanel.cs's and TurnPanelView.cs's own choice, for the
         // same reason (no external assets).
         const string BuiltinLabelFontName = "LegacyRuntime.ttf";
 
         // Chrome colours copied verbatim from the committed mockups
         // (docs/specs/ui/mockups/working-out-grid-*.html) — the same line
-        // Button.cs, PlayerChip.cs, DialogPanel.cs and RollAndCardDialogView.cs
+        // Button.cs, PlayerChip.cs, DialogPanel.cs and TurnPanelView.cs
         // each draw for their own colours: not a geometry constant on any spec
         // page's table, so not declared as a named spec constant.
         //
@@ -554,7 +554,7 @@ namespace Frogs.Unity.Views
         /// right, which is the direction the answer is read in" (#305).
         ///
         /// The router is optional for the same reason
-        /// <c>RollAndCardDialogView.Initialize</c>'s is: a test that only
+        /// <c>TurnPanelView.Initialize</c>'s is: a test that only
         /// cares what the grid draws should not have to hand it a navigation
         /// graph.
         /// </summary>
@@ -620,7 +620,7 @@ namespace Frogs.Unity.Views
 
         // Unity does not guarantee Awake() has run before another component's
         // Awake() or a test reaches this one right after AddComponent — the
-        // same reasoning as Button, DialogPanel and RollAndCardDialogView's
+        // same reasoning as Button, DialogPanel and TurnPanelView's
         // own EnsureInitialized.
         void EnsureInitialized()
         {

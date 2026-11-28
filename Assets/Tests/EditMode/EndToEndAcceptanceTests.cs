@@ -262,7 +262,7 @@ namespace Frogs.Unity.EditModeTests
             AssertScreenBuildsItself<TitleScreenView>(view => view.RectTransform);
             AssertScreenBuildsItself<GameSetupScreenView>(view => view.RectTransform);
             AssertScreenBuildsItself<GameBoardScreenView>(view => view.RectTransform);
-            AssertScreenBuildsItself<RollAndCardDialogView>(view => view.RectTransform);
+            AssertScreenBuildsItself<TurnPanelView>(view => view.RectTransform);
             AssertScreenBuildsItself<WorkingOutGridView>(view => view.RectTransform);
             AssertScreenBuildsItself<AnswerResultDialogView>(view => view.RectTransform);
             AssertScreenBuildsItself<PlayerWonDialogView>(view => view.RectTransform);

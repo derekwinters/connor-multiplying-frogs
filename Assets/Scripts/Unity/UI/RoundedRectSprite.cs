@@ -38,6 +38,26 @@ namespace Frogs.Unity.UI
         /// </summary>
         public static Sprite CreateRoundedRect(int radius)
         {
+            return Create(radius, ringWidth: 0);
+        }
+
+        /// <summary>
+        /// The outline of <see cref="CreateRoundedRect"/>: a ring
+        /// <paramref name="ringWidth"/> wide just inside the same rounded
+        /// edge, transparent within it, sliced the same way so the ring keeps
+        /// its width at any size. For a mark drawn round something that must
+        /// show through it — the turn panel's glow round the drawn pile
+        /// (#405), which has a gap between it and the card it marks.
+        /// </summary>
+        public static Sprite CreateRoundedRing(int radius, int ringWidth)
+        {
+            return Create(radius, Mathf.Clamp(ringWidth, 1, Mathf.Max(radius, 1)));
+        }
+
+        // ringWidth 0 is a filled shape; above that, only the band that far
+        // inside the edge is drawn.
+        static Sprite Create(int radius, int ringWidth)
+        {
             radius = Mathf.Max(radius, 1);
             var size = radius * 2 + 1;
             var half = size / 2f;
@@ -59,6 +79,14 @@ namespace Frogs.Unity.UI
                     // A soft one-pixel edge instead of a hard cutoff, so the
                     // curve doesn't alias at the sizes this renders at.
                     var alpha = Mathf.Clamp01(0.5f - distance);
+
+                    if (ringWidth > 0)
+                    {
+                        // Inside the ring's inner edge fades out the same
+                        // one soft pixel the outer edge does.
+                        alpha = Mathf.Min(alpha, Mathf.Clamp01(0.5f + distance + ringWidth));
+                    }
+
                     pixels[(y * size) + x] = new Color32(255, 255, 255, (byte)(alpha * FullyOpaqueByte));
                 }
             }

@@ -79,7 +79,7 @@ namespace Frogs.Unity
         GameBoardScreenView _board;
         GameOverScreenView _gameOver;
         HowToPlayScreenView _howToPlay;
-        RollAndCardDialogView _rollAndCard;
+        TurnPanelView _turnPanel;
         WorkingOutGridView _workingOutGrid;
         AnswerResultDialogView _answerResult;
         PlayerWonDialogView _playerWon;
@@ -181,13 +181,13 @@ namespace Frogs.Unity
             }
         }
 
-        /// <summary>[Roll and card](docs/specs/ui/roll-and-card.md).</summary>
-        public RollAndCardDialogView RollAndCard
+        /// <summary>[The turn panel](docs/specs/ui/turn-panel.md): its Ready and Rolling phases (#405).</summary>
+        public TurnPanelView TurnPanel
         {
             get
             {
                 Initialize();
-                return _rollAndCard;
+                return _turnPanel;
             }
         }
 
@@ -471,7 +471,7 @@ namespace Frogs.Unity
             _gameOver = AddView<GameOverScreenView>(RootFor(CoreScreen.GameOver));
             _howToPlay = AddView<HowToPlayScreenView>(RootFor(CoreScreen.HowToPlay));
 
-            _rollAndCard = AddView<RollAndCardDialogView>(RootFor(Dialog.TurnPanel));
+            _turnPanel = AddView<TurnPanelView>(RootFor(Dialog.TurnPanel));
             _workingOutGrid = AddView<WorkingOutGridView>(RootFor(Dialog.TurnPanel));
             _answerResult = AddView<AnswerResultDialogView>(RootFor(Dialog.AnswerResult));
             _playerWon = AddView<PlayerWonDialogView>(RootFor(Dialog.PlayerWon));
@@ -487,7 +487,7 @@ namespace Frogs.Unity
             PrimeView(_board.RectTransform);
             PrimeView(_gameOver.RectTransform);
             PrimeView(_howToPlay.RectTransform);
-            PrimeView(_rollAndCard.RectTransform);
+            PrimeView(_turnPanel.RectTransform);
             PrimeView(_workingOutGrid.RectTransform);
             PrimeView(_answerResult.RectTransform);
             PrimeView(_playerWon.RectTransform);
@@ -543,7 +543,7 @@ namespace Frogs.Unity
             _board.SettingsButton.Clicked += OpenSettings;
             _board.RollPressed += StartTurn;
 
-            _rollAndCard.SolveItPressed += OpenWorkingOutGrid;
+            _turnPanel.SolvingReached += OpenWorkingOutGrid;
             _workingOutGrid.AnswerSubmitted += ShowAnswerResult;
             _answerResult.TurnHandedOff += HandOffFinished;
             _playerWon.HandedOn += PlayerWonAcknowledged;
@@ -659,19 +659,25 @@ namespace Frogs.Unity
 
         // --- The turn ------------------------------------------------------------
 
-        // `Roll` — the only way to start a turn. Core draws the roll and the
-        // card; the dialog is pointed at what it drew and then shown.
+        // The board's `Roll` opens the turn panel in Ready, and rolls nothing:
+        // docs/specs/ui/turn-panel.md TP-1. The panel's own `Roll` is what
+        // asks Core to roll (TP-2), through the turn it is handed here.
         void StartTurn()
         {
-            _game.RollDie();
+            // Last turn's grid is still open under the same root, and it is
+            // drawn after the panel. Put it away, at once: the root was not on
+            // screen, so there is nothing to fade.
+            _workingOutGrid.Dialog.Close();
+            _workingOutGrid.Dialog.AdvanceFade(Frogs.Unity.UI.DialogPanel.DialogFadeDuration);
 
-            _rollAndCard.Initialize(new GameRollAndCardReadout(_game), _router);
+            _turnPanel.Initialize(new GameTurnPanelTurn(_game));
             _router.OpenDialog(Dialog.TurnPanel);
         }
 
-        // `Solve it`. The dialog has already asked the router for the grid by
-        // the time this runs, so the grid is pointed at the turn in the same
-        // frame it becomes current.
+        // The panel has reached Solving, by its own clock or by a tap to skip.
+        // Until #406 builds the turn-over and the grid into the panel itself,
+        // Solving is the working-out grid as it already is, under the same
+        // one Dialog.TurnPanel: the router never sees the phase change.
         void OpenWorkingOutGrid()
         {
             _game.BeginAnswering();

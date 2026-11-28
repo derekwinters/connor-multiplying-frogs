@@ -859,9 +859,14 @@ widths of notch, notch pointing right at 0°. The water is
 [`water.png`](images/pile-card/water.png) and the bark
 [`log-bark.jpg`](images/pile-card/log-bark.jpg), tiled along the log at the
 log's height. They are documentation images, like the
-[frog renders](style-guide.md#the-frog-renders); how the shell gets them is the
-build issue's question. The rings of the log's cut end are part of the log's
-art, not colours the view draws.
+[frog renders](style-guide.md#the-frog-renders). The shell uses the same four
+files, copied unchanged to `Assets/Art/PileCard/Resources/PileCard/` and loaded
+by name, the way the board's water tile is
+([#405](https://github.com/derekwinters/connor-multiplying-frogs/issues/405)).
+The rings of the log's cut end are part of the log's art, not colours the view
+draws. **No art for them is committed yet**, so until there is, the built
+card fills the cut end with flat `LogEnd` inside its `Ink` outline and draws
+no rings.
 
 A turn is written clockwise-positive here because that is how it reads on the
 screen. Unity's Z rotation is anticlockwise-positive, so the code's values are

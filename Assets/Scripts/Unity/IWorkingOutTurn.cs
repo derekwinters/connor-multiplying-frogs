@@ -7,7 +7,7 @@ namespace Frogs.Unity
     /// docs/specs/ui/working-out-grid.md: whose turn it is, the card being
     /// worked, and the one place the answer goes when `Check it` is pressed.
     ///
-    /// It is not called a *readout* the way <see cref="IRollAndCardReadout"/>
+    /// It is not called a *readout* the way the retired roll-and-card readout
     /// is, because it is not only read from: <see cref="SubmitAnswer"/> is the
     /// seam the answer row's digits leave this screen through, on their way to
     /// Core's turn resolution (<see cref="Lane.Resolve"/>, #210). Grading them
@@ -18,7 +18,7 @@ namespace Frogs.Unity
     /// construction rather than by discipline.
     ///
     /// The card arrives as a <see cref="Card"/> rather than as two operands —
-    /// unlike <see cref="IRollAndCardReadout"/>, which prints them — because
+    /// unlike the retired roll-and-card readout, which prints them — because
     /// this screen does not print the problem so much as *derive its grid
     /// from* it, and <see cref="WorkingOutGrid.For"/> takes a card.
     /// </summary>

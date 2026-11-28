@@ -11,7 +11,7 @@ using UnityEngine.UI;
 using Frogs.Core;
 using Frogs.Unity.Views;
 // UnityEngine.UI also declares a Button type — the same collision
-// RollAndCardDialogViewTests.cs works around — so the shared components are
+// TurnPanelViewTests.cs works around — so the shared components are
 // pulled in by explicit alias, and a bare `Button` in this file always means
 // the shared component's.
 using Button = Frogs.Unity.UI.Button;

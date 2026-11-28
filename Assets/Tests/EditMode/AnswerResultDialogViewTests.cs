@@ -9,7 +9,7 @@ using UnityEngine.UI;
 using Frogs.Core;
 using Frogs.Unity.Views;
 // UnityEngine.UI also declares a Button type — the same collision
-// WorkingOutGridViewTests.cs and RollAndCardDialogViewTests.cs work around — so
+// WorkingOutGridViewTests.cs and TurnPanelViewTests.cs work around — so
 // the shared components are pulled in by explicit alias, and a bare `Button`,
 // `FrogColours` or `PlayerChipState` in this file always means the shared
 // component's.

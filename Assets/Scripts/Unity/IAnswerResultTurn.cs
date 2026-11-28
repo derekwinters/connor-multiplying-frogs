@@ -10,12 +10,12 @@ namespace Frogs.Unity
     /// dialog reads it out."**
     ///
     /// Like <see cref="IWorkingOutTurn"/> and unlike
-    /// <see cref="IRollAndCardReadout"/>, this is not called a *readout*,
+    /// the retired roll-and-card readout, this is not called a *readout*,
     /// because it is not only read from: the two hand-off calls are how the
     /// one button on the dialog passes the device to the next player.
     ///
     /// The problem arrives as its two operands rather than as a
-    /// <see cref="Card"/>, the same choice <see cref="IRollAndCardReadout"/>
+    /// <see cref="Card"/>, the same choice the retired roll-and-card readout
     /// makes and for the same reason — the dialog prints `331 × 41 = 13,571`,
     /// and a test that wants to assert that string should not have to reach a
     /// seeded generator to get it.
