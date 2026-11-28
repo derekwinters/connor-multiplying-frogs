@@ -3325,6 +3325,15 @@ agreed has no pill.</p>
 </table>
 <p>The panel moves forward one phase at a time and never back, the way <code>TurnPhase</code>
 does.</p>
+<p>In <code>Core</code> (#404) the panel is one dialog, <code>Dialog.TurnPanel</code>, in every phase.
+The router never sees the phase, so a turn opens one dialog between the board's
+<code>Roll</code> and <code>Check it</code>, and back is inert because that one dialog is. The phase
+is a <code>TurnPanelPhase</code> (<code>Ready</code>, <code>Rolling</code>, <code>Solving</code>), held by a <code>TurnPanel</code>
+that starts in <code>Ready</code> and refuses any move except one step forward. Missing
+out a phase, stepping back, staying put and going past <code>Solving</code> are all
+refused. A tap to <a href="#tp-8">skip the animation</a> obeys the rule too. It can only
+happen once <code>Roll</code> has been pressed, so it is always the one step from
+<code>Rolling</code> to <code>Solving</code>.</p>
 <h3 id="what-the-corners-do">What the corners do<a class="headerlink" href="#what-the-corners-do" title="Link to this section">&para;</a></h3>
 <p>The turned-over card's corner is <code>PileCardRadius</code> × 9/5 = 46.8 px, and the
 undrawn cards underneath it have 26 px corners. Where the front covers a card
