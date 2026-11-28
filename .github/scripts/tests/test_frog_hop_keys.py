@@ -12,8 +12,12 @@ read all three as text - the script needs Blender to run, so it is parsed, not
 imported - and pin:
 
 - the clip begins and ends on the sit pose;
-- exactly one key has the back legs driven out behind (the take-off), so the
-  legs extend once and fold back once per hop;
+- the back legs are driven out behind at take-off and stay out, key after key,
+  until the frog begins to land - one run of legs-out keys, so the legs extend
+  once and fold back once per hop. Derek, on the same pull request: *"have the
+  legs stay extended, until it begins to land."*;
+- the legs stay out through the flight: the frog is off the pad (a lifted key)
+  somewhere inside that run;
 - FrogPose's progress constants are exactly the clip's non-sit key points;
 - the spec table lists exactly those points.
 """
@@ -73,25 +77,45 @@ class HopClipTests(unittest.TestCase):
         self.assertEqual(keys[-1], (1.0, "sit"))
 
     def test_the_hop_keys_run_forward_through_the_hop(self):
-        points = [p for p, _ in hop_keys()]
+        points = [key[0] for key in hop_keys()]
         self.assertEqual(points, sorted(set(points)))
 
-    def test_the_back_legs_drive_out_once_per_hop(self):
+    def test_a_lifted_key_says_how_high(self):
+        for key in hop_keys():
+            if len(key) > 2:
+                self.assertGreater(key[2], 0.0, key)
+
+    def legs_out(self):
         all_poses = poses()
-        out = [name for _, name in hop_keys() if back_legs_out(all_poses[name])]
-        self.assertEqual(
-            len(out), 1,
-            f"the back legs are driven out behind at {out}: a hop is one leg motion (#536)",
+        return [back_legs_out(all_poses[key[1]]) for key in hop_keys()]
+
+    def test_the_back_legs_drive_out_once_per_hop(self):
+        # One run of legs-out keys: out once, in once (#536).
+        runs = "".join("1" if out else "0" for out in self.legs_out())
+        self.assertRegex(runs, r"^0+1+0+$", "the back legs must extend once and fold once per hop (#536)")
+
+    def test_the_legs_stay_extended_until_the_frog_begins_to_land(self):
+        # Out from take-off, held through the flight, folding only as it lands:
+        # every key between the first legs-out key and the final sit is
+        # legs-out, and at least one of them is in the air.
+        keys = hop_keys()
+        out = self.legs_out()
+        first = out.index(True)
+        held = keys[first:-1]
+        self.assertTrue(all(out[first:-1]), f"the legs fold before landing: {held}")
+        self.assertTrue(
+            any(len(key) > 2 for key in held),
+            "the legs-out keys never leave the pad: the frog must fly with its legs extended",
         )
 
     def test_every_pose_the_hop_uses_is_defined_and_no_unused_pose_is(self):
-        used = {name for _, name in hop_keys()}
+        used = {key[1] for key in hop_keys()}
         self.assertEqual(used, set(poses()))
 
 
 class MirrorsTests(unittest.TestCase):
     def non_sit_points(self):
-        return [p for p, name in hop_keys() if name != "sit"]
+        return [key[0] for key in hop_keys() if key[1] != "sit"]
 
     def test_frogpose_constants_are_the_clips_key_points(self):
         source = FROG_POSE.read_text(encoding="utf-8")

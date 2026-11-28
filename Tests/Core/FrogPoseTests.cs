@@ -76,12 +76,12 @@ namespace Frogs.Core.Tests
         {
             // game-board.md § The frog through a hop — the progress at which
             // the Hop clip has each key pose (frog_model.py's HOP_KEYS), in
-            // order. One leg motion (#536): out at take-off, folded in the
-            // air, and down into the sit pose with no second kick, so there
-            // is no separate landing key.
+            // order. One leg motion (#536): the legs go out at take-off, stay
+            // out through the flight, and fold only once the frog begins to
+            // land.
             Assert.That(FrogPose.TakeOffProgress, Is.EqualTo(0.25f));
             Assert.That(FrogPose.InTheAirProgress, Is.EqualTo(0.5f));
-            Assert.That(typeof(FrogPose).GetField("LandingProgress"), Is.Null, "the hop has no second, landing leg motion");
+            Assert.That(FrogPose.BeginsToLandProgress, Is.EqualTo(0.8f));
         }
 
         [Test]

@@ -197,7 +197,7 @@ namespace Frogs.Unity.UI
             }
         }
 
-        /// <summary>The model's Hop clip — sit, push off, tuck, sit.</summary>
+        /// <summary>The model's Hop clip — sit, push off and hold the legs out, sit.</summary>
         public AnimationClip HopClip
         {
             get

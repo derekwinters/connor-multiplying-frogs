@@ -1084,7 +1084,7 @@ are all exactly what [Behaviour](#behaviour) says, unchanged.
 
 ![The approved frog, sitting, three-quarter view, in FrogGreen](images/frog-piece/frog_hero_3q.png)
 
-![The hop, side-on: sit, push off, tuck, sit](images/frog-piece/frog_hop_strip.png)
+![The hop, side-on: sit, push off, legs held out at the top, touching down, sit](images/frog-piece/frog_hop_strip.png)
 
 These are the modelling script's own preview renders, lit and tinted
 `FrogGreen`. On the board the frog is smaller, seen from straight above (FP-5)
@@ -1124,15 +1124,16 @@ rather than from the side, and shaded more simply.
   folded out to its sides. It is not turned toward the player at all.
 - **FP-6 — The hop is the Hop clip.** A hop's progress, 0 to 1, is the Hop
   clip from its first frame to its last, in a straight line, per the table
-  below: sitting, the back legs drive out at take-off, fold back in the air,
-  and the frog comes down folded into the sitting pose — **one leg motion per
-  hop**, out once and in once. Derek asked for it that way: *"It should just be
-  a single leg motion, not two motions like today. It looks like the second hop
-  motion happens mid-air"*
+  below: sitting, the back legs drive out at take-off, **stay out through the
+  whole flight**, and fold back into the sitting pose only as the frog begins
+  to land — **one leg motion per hop**, out once and in once. Derek asked for
+  it that way: *"It should just be a single leg motion, not two motions like
+  today. It looks like the second hop motion happens mid-air"*, and then *"have
+  the legs stay extended, until it begins to land"*
   ([#536](https://github.com/derekwinters/connor-multiplying-frogs/issues/536)).
   The clip lifts the frog off the pad as it goes — straight up, toward the
   player, so from above the rise does not show as height. What shows is the
-  legs: kicked out behind along the lane, then folded again.
+  legs: kicked out behind along the lane, held there, then folded again.
 - **FP-7 — A frog that does not move does not hop.** A wrong answer on the
   Start log leaves the frog where it is
   ([answer result](answer-result.md)), so it stays sitting.
@@ -1150,10 +1151,10 @@ cannot drift apart.
 **Invariant:** every bone is exactly where the Sit or Hop clip puts it. Unity
 samples the clip; no code turns a bone by hand, so what the board shows at each
 point of a hop is what Derek approved.
-**Invariant:** the legs move once per hop. Exactly one of the Hop clip's key
-poses has the back legs driven out behind — take-off — and every other key has
-them folded, so nothing kicks out again while the frog is in the air or coming
-down.
+**Invariant:** the legs move once per hop, and stay out until the landing.
+The back legs are driven out behind at take-off and every key after that is
+legs-out, in the air included, until the frog begins to land; then they fold
+straight back into Sit. Nothing folds mid-air and kicks out again.
 **Invariant:** the Hop clip begins and ends on the Sit pose, and the whole of
 it, first frame to last, plays over exactly one hop of `FrogHopDuration`. So a
 frog that has just landed is drawn exactly like a frog that has been sitting
@@ -1192,20 +1193,24 @@ falls is the same whatever `FrogHopDuration` is.
 | --- | --- | --- |
 | Sit | 0 and 1 | Back legs folded Z-wise under the haunches, front legs propping the chest up |
 | Take-off | 0.25 | Back legs drive out straight behind; the body pitches nose-up |
-| In the air | 0.5 | Legs folded back in, at the top of the hop; from here the frog comes down folded and settles into Sit |
+| In the air | 0.5 | Back legs still out behind, as at take-off, at the top of the hop |
+| Begins to land | 0.8 | Touching down with the back legs still out; from here they fold back into Sit |
 
 The progress points are `FrogPose` in Core and are tested there. The poses
 themselves are the clip's, authored in `tools/art/frog_model.py` (`POSES` and
 `HOP_KEYS`); how the frog looks on the tablet is still Connor's to judge.
 The table, `FrogPose` and `HOP_KEYS` are checked against each other, and the
-one-leg-motion invariant against `POSES`, by
+legs-out-until-landing invariant against `POSES`, by
 `.github/scripts/tests/test_frog_hop_keys.py`.
 
 Until [#536](https://github.com/derekwinters/connor-multiplying-frogs/issues/536)
 the clip had a fourth key, **Landing** at 0.8, where the front legs reached
 for the pad — and the back legs flung out behind a second time while the frog
-was still in the air. Derek saw that as a second hop mid-air, and it was
-dropped.
+was still in the air. Derek saw that as a second hop mid-air, and asked for
+one leg motion held until the landing. The take-off pose and the body's
+height through the hop (planted at 0.25, 0.42 above sitting at 0.5, touching
+down at 0.8) are the approved clip's; only the legs changed. The 0.8 at which
+the frog *begins to land* is the point the approved clip's landing began.
 
 ### How it is drawn
 

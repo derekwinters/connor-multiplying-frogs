@@ -31,8 +31,8 @@ and shading only ever darkens it (game-board.md, the frog-colour invariants).
 The rig is an armature (root, spine, and hip/knee/ankle -- thigh, shin, foot
 -- for each leg) bound with automatic weights. The bind pose holds the legs
 open so the knees can fold without the mesh fusing; the sitting frog is the
-"Sit" clip, and the "Hop" clip runs sit -> push -> tuck -> sit -- one leg motion --
-over 0.4 s as authored, with its key poses at the progress points of
+"Sit" clip, and the "Hop" clip runs sit -> push, held through the flight -> sit -- one leg
+motion -- over 0.4 s as authored, with its key poses at the progress points of
 game-board.md's "The frog through a hop" table. The board samples it by
 progress and stretches it over FrogHopDuration, so the two need not match.
 """
@@ -482,28 +482,29 @@ POSES = {
     # Sitting on the pad: back legs folded Z-wise under the haunches, feet
     # forward; front legs propping the chest up.
     "sit": dict(
-        lift=None, pitch=0.0,
+        pitch=0.0,
         back=((0.55, -0.70, -0.25), (-0.15, 0.97, -0.10), (0.35, -0.92, -0.05)),
         front=((0.20, -0.25, -0.95), (0.05, -0.10, -1.0), (0.30, -0.95, -0.02)),
     ),
     # Take-off (progress 0.25): back legs drive out straight behind.
     "push": dict(
-        lift=None, pitch=18.0,
+        pitch=18.0,
         back=((0.22, 0.88, -0.42), (0.10, 0.92, -0.38), (0.05, 0.80, -0.60)),
         front=((0.30, 0.60, -0.75), (0.15, -0.25, -0.95), (0.20, -0.40, -0.90)),
     ),
-    # In the air (0.5): everything tucked; the frog comes down like this.
-    "tuck": dict(
-        lift=0.42, pitch=5.0,
-        back=((0.50, -0.75, -0.30), (-0.10, 0.98, -0.10), (0.30, -0.95, 0.0)),
-        front=((0.30, 0.30, -0.90), (0.20, -0.55, -0.80), (0.20, -0.95, -0.25)),
-    ),
 }
 
-# One leg motion per hop (#536): the back legs drive out once, at take-off,
-# fold back in the air, and the frog comes down folded into the sit pose.
-# Nothing kicks out again on the way down.
-HOP_KEYS = [(0.0, "sit"), (0.25, "push"), (0.5, "tuck"), (1.0, "sit")]
+# The hop is one leg motion (#536), held: the back legs drive out at take-off
+# and stay out, in the push pose, through the flight -- Derek: "have the legs
+# stay extended, until it begins to land." They fold back into the sit pose
+# only from 0.8, where the approved clip's landing began. The body keeps the
+# approved clip's height through the hop: planted at take-off, clear of the
+# pad by 0.42 at the top (0.5, as the approved clip's tucked frog was),
+# touching down again at 0.8.
+#
+# A key is (progress, pose) or (progress, pose, lift). A key's pose is planted
+# with its lowest point on the pad, or, given a lift, that far above it.
+HOP_KEYS = [(0.0, "sit"), (0.25, "push"), (0.5, "push", 0.42), (0.8, "push"), (1.0, "sit")]
 
 
 def apply_pose(rig, pose, base_lift):
@@ -566,18 +567,11 @@ def build_clips(rig, low):
     activate(rig)
     bpy.ops.object.mode_set(mode="POSE")
 
-    # Sitting on the ground: how far the sitting pose must drop to touch it.
-    apply_pose(rig, POSES["sit"], 0.0)
-    sit_height = -lowest_point(low)
-
-    def place(pose):
-        """A planted pose (lift None) has its lowest point on the ground; the
-        others float `lift` above the sitting frog."""
-        if pose["lift"] is None:
-            apply_pose(rig, pose, 0.0)
-            apply_pose(rig, pose, -lowest_point(low))
-        else:
-            apply_pose(rig, pose, sit_height + pose["lift"])
+    def place(pose, lift=0.0):
+        """The pose with its lowest point `lift` above the ground: on it, by
+        default."""
+        apply_pose(rig, pose, 0.0)
+        apply_pose(rig, pose, lift - lowest_point(low))
 
     sit = bpy.data.actions.new("Sit")
     rig.animation_data.action = sit
@@ -587,8 +581,8 @@ def build_clips(rig, low):
 
     hop = bpy.data.actions.new("Hop")
     rig.animation_data.action = hop
-    for progress, name in HOP_KEYS:
-        place(POSES[name])
+    for progress, name, *lift in HOP_KEYS:
+        place(POSES[name], *lift)
         key_all(rig, round(progress * HOP_FRAMES))
 
     for act in (sit, hop):
@@ -758,12 +752,14 @@ def render_previews(rig, low, out_dir, sit, hop, samples=48):
     camera((3.6, 0.05, 0.55), (0.0, 0.10, 0.30), lens=55)
     render_to(os.path.join(out_dir, "frog_side.png"))
 
-    # The hop: one frame per key, sit -> push -> tuck -> sit, side-on.
+    # The hop: one frame per key, sit -> push -> push (in the air) -> push
+    # (touching down) -> sit, side-on.
     rig.animation_data.action = hop
     sc.render.resolution_x, sc.render.resolution_y = 640, 640
-    camera((4.2, 0.15, 0.95), (0.0, 0.15, 0.42), lens=50)
+    # Framed to fit the top of the flight, legs held out, with the pad in view.
+    camera((4.2, 0.15, 1.15), (0.0, 0.15, 0.62), lens=44)
     frames = []
-    for progress, name in HOP_KEYS:
+    for progress, *_ in HOP_KEYS:
         f = round(progress * HOP_FRAMES)
         sc.frame_set(f)
         p = os.path.join(out_dir, f"_hop_{f:02d}.png")
