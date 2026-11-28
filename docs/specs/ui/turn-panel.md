@@ -515,8 +515,9 @@ is a `TurnPanelPhase` (`Ready`, `Rolling`, `Solving`), held by a `TurnPanel`
 that starts in `Ready` and refuses any move except one step forward. Missing
 out a phase, stepping back, staying put and going past `Solving` are all
 refused. A tap to [skip the animation](#tp-8) obeys the rule too. It can only
-happen once `Roll` has been pressed, so it is always the one step from
-`Rolling` to `Solving`.
+happen once `Roll` has been pressed, so it is either the one step from
+`Rolling` to `Solving`, or, once the move into Solving has begun, no step at
+all ([how Solving is wired](#how-solving-is-wired)).
 
 The tumble's faces ([TP-3](#tp-3)) come from `DieTumble.For(roll, rng,
 DieTumbleFaceCount)` in `Core` (#403). It is handed the roll that was already
@@ -535,19 +536,33 @@ roll, then the card, then the tumble, in that order, from the game's seeded
 are the ones it dealt before the tumble existed. The panel passes
 `DieTumbleFaceCount` in, so `Core` still reads no layout constant.
 
-### Built so far
+### How Solving is wired
 
-Ready and Rolling are built
-([#405](https://github.com/derekwinters/connor-multiplying-frogs/issues/405)):
-the header, the three face-down pile cards, the die, `Roll`, the tumble and its
-jiggle, the rest on the rolled face, the glow, the hint and the skip. The move
-into Solving ([TP-6](#tp-6), [TP-7](#tp-7)) and Solving itself are
-[#406](https://github.com/derekwinters/connor-multiplying-frogs/issues/406)'s.
-**Until #406 lands**, when the die has rested for `DieSettleHold`, or a tap
-skips, the panel closes and the existing
-[working-out grid](working-out-grid.md) opens in its place, still under the
-one `Dialog.TurnPanel`, so a turn can be played end to end. The card is not
-picked up or turned over yet, and the grid still shows its readout pill.
+Solving begins when the card is picked up, which is the moment the die has
+rested for `DieSettleHold`. At that step the panel moves `Core`'s `TurnPanel`
+to `Solving` and asks the turn to begin answering
+(`ITurnPanelTurn.BeginAnswering`, #406). That moves the game to `Answering`
+and hands back the drawn card. The panel writes the card's problem on its
+front and deals the same card to the grid, behind the grid's fade, before
+either can be seen. The pick-up, the turn-over and the phase reveal then play
+inside `Solving`, from the panel's one clock.
+
+A tap to skip during that move jumps the clock to the settled state and
+takes no step in `Core`, because the panel is already in `Solving`. A tap
+during Rolling takes the one step from `Rolling` to `Solving` and settles in
+the same moment. Either way, the grid takes no tap until the panel has
+settled.
+
+The grid is the [working-out grid](working-out-grid.md) as it was, a child of
+the panel and laid over the whole of it, so it measures its regions from the
+panel's edges exactly as this page does. The card readout pill is gone from
+the code as well as from this page.
+
+**The flip is drawn without perspective.** The app's canvas is an overlay
+canvas, which draws everything flat, so the turn about the card's vertical
+axis is drawn as its width going to nothing and coming back.
+`PileCardFlipPerspective` is not built. Whether it should be is
+[#542](https://github.com/derekwinters/connor-multiplying-frogs/issues/542).
 
 A tap counts as a skip only when it both starts and ends on the panel or the
 scrim. The press on the panel's `Roll` ends in a click that reaches the panel

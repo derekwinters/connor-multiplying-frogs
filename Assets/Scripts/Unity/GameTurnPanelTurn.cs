@@ -61,6 +61,24 @@ namespace Frogs.Unity
             }
         }
 
+        /// <summary>
+        /// <see cref="Game.BeginAnswering"/>, then the turn the grid answers
+        /// through: a <see cref="GameWorkingOutTurn"/> on the card the game
+        /// drew. Kept as <see cref="WorkingOutTurn"/>, because the answer
+        /// result is drawn from the verdict it holds.
+        /// </summary>
+        public IWorkingOutTurn BeginAnswering()
+        {
+            RequireRoll();
+
+            _game.BeginAnswering();
+            WorkingOutTurn = new GameWorkingOutTurn(_game);
+            return WorkingOutTurn;
+        }
+
+        /// <summary>The turn <see cref="BeginAnswering"/> handed back, or null before it has been called.</summary>
+        public GameWorkingOutTurn WorkingOutTurn { get; private set; }
+
         // Asking before the roll is a wiring mistake, and it says so rather
         // than reporting a face of zero that would draw a die with no pips.
         Frogs.Core.Roll RequireRoll()

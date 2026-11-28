@@ -23,8 +23,22 @@ namespace Frogs.Unity.UI
     /// The pads' turns are fixed per pile (<see cref="PadTurnFor"/>), never
     /// random, so a card looks the same every time.
     ///
-    /// It takes no input: the roll picks the card, never the player. The
-    /// front, the pick-up and the turn-over (PC-5 to PC-7) are #406's.
+    /// It takes no input: the roll picks the card, never the player.
+    ///
+    /// **The front and the motion (PC-5 to PC-7, #406).** The other side is
+    /// the front: <c>White</c>, the problem it is told stacked and
+    /// right-aligned over a rule, and the pile's name on a small log. The card
+    /// is told how far through its pick-up (<see cref="PickUp"/>) and its
+    /// turn-over (<see cref="TurnOver"/>) it is, and it eases, flips, turns
+    /// and grows itself to match. It keeps no clock: the turn panel's is the
+    /// only one, so a skip is the panel saying "all the way".
+    ///
+    /// The card's own rect never turns or grows. Its <see cref="BodyRect"/>
+    /// does, about the card's centre, with the shadow beside it turned and
+    /// grown the same way and dropped straight down on screen. The flip is
+    /// drawn as the card's width going to nothing and coming back, which is
+    /// what a turn about its own vertical axis looks like with no perspective
+    /// (the canvas this is drawn on has none).
     ///
     /// **Every number is in card units, measured from the card's outer
     /// edge, outline included**, the way the spec measures them.
@@ -39,6 +53,10 @@ namespace Frogs.Unity.UI
         public const float PileCardRadius = 26f;
         public const float PileCardBorderWidth = 6f;
         public const float ShadowPileCard = 10f;
+        public const float ShadowPileCardLifted = 22f;
+
+        /// <summary>`PileCardRevealScale`: `L / S`, 9/5. The table writes it as that ratio, so it is that ratio here.</summary>
+        public const float PileCardRevealScale = PileCardLongSide / PileCardShortSide;
 
         // shared-components.md § Pile card — The back.
         public const float PileCardWaterTileSize = 256f;
@@ -64,6 +82,46 @@ namespace Frogs.Unity.UI
         public const float PileCardNameSize = 34f;
         public const float PileCardNameOutline = 6f;
 
+        // shared-components.md § Pile card — The front, in card units.
+        public const float RevealedCardProblemSize = 60f;
+        public const float RevealedCardProblemLinePitch = 64f;
+        public const float RevealedCardProblemTop = 80f;
+        public const float RevealedCardProblemRight = 50f;
+        public const float RevealedCardRuleThickness = 5f;
+        public const float RevealedCardRuleGap = 5f;
+        public const float RevealedCardLogWidth = 134f;
+        public const float RevealedCardLogHeight = 35f;
+        public const float RevealedCardLogBottom = 20f;
+        public const float RevealedCardNameSize = 20f;
+
+        // shared-components.md § Pile card — The motion.
+        public const float PileCardLiftScale = 1.3f;
+        public const float PileCardLiftDuration = 0.3f;
+        public const float PileCardLiftHold = 0.15f;
+        public const float PileCardRevealDuration = 0.7f;
+        public const float PileCardRevealFlip = 180f;
+        public const float PileCardRevealTurn = 90f;
+
+        /// <summary>`PileCardLiftEasing`: `cubic-bezier(0.34, 1.4, 0.64, 1)`, a small overshoot, as if picked up.</summary>
+        public static readonly CubicBezierEasing PileCardLiftEasing = new CubicBezierEasing(0.34f, 1.4f, 0.64f, 1f);
+
+        /// <summary>`PileCardRevealEasing`: `cubic-bezier(0.3, 0.7, 0.25, 1)`, quick away, slow to land, no overshoot.</summary>
+        public static readonly CubicBezierEasing PileCardRevealEasing = new CubicBezierEasing(0.3f, 0.7f, 0.25f, 1f);
+
+        // The front's rows with no constant name of their own ("—" on the
+        // table), named here so they are not bare numbers: the small log's
+        // corner and outline, its cut end's width and how far it stands past
+        // the log, and the stroke behind the name.
+        const float RevealedLogRadius = 12f;
+        const float RevealedLogOutline = 3f;
+        const float RevealedLogEndWidth = 20f;
+        const float RevealedLogEndOverhang = 3f;
+        const float RevealedNameStroke = 3f;
+
+        // How the multiplier is written on the front, as the classroom cards
+        // write it: `×` before the second number.
+        const string MultiplierFormat = "× {0}";
+
         // `PileCardPadTurn`, per pile. The spec writes turns clockwise-
         // positive; Unity's Z is anticlockwise-positive, so these are the
         // spec's own "+15, −20, +30".
@@ -85,8 +143,9 @@ namespace Frogs.Unity.UI
         const float NameTrackingEm = 0.03f;
 
         // The shadows' strengths, from the same rows: `Ink` at 35 % under the
-        // card, 30 % under the pads and the log.
+        // card, 30 % once it is picked up, 30 % under the pads and the log.
         const float CardShadowOpacity = 0.35f;
+        const float LiftedShadowOpacity = 0.30f;
         const float PadShadowOpacity = 0.30f;
         const float LogShadowOpacity = 0.30f;
 
@@ -130,7 +189,16 @@ namespace Frogs.Unity.UI
         static Texture2D s_bark;
 
         RectTransform _rect;
+        Image _shadow;
+        RectTransform _body;
+        RectTransform _back;
+        RectTransform _front;
         RectTransform _content;
+        Text _multiplicandText;
+        Text _multiplierText;
+        RectTransform _ruleRect;
+        RectTransform _frontLogRect;
+        Text _frontNameText;
         RawImage _water;
         RectTransform _leftPadSlot;
         RectTransform _rightPadSlot;
@@ -150,6 +218,9 @@ namespace Frogs.Unity.UI
         Pile _pile;
         int _leftFace;
         int _rightFace;
+        float _scale = 1f;
+        float _flip;
+        float _turn;
 
         /// <summary>The card's own rect, <see cref="PileCardLongSide"/> × <see cref="PileCardShortSide"/>.</summary>
         public RectTransform RectTransform
@@ -172,12 +243,119 @@ namespace Frogs.Unity.UI
         }
 
         /// <summary>
-        /// True while the card shows its back. Every card is face down in
-        /// Ready and Rolling; turning one over is #406's.
+        /// True while the card shows its back: until its turn-over has flipped
+        /// it more than a quarter of the way, so that the back faces away.
         /// </summary>
         public bool IsFaceDown
         {
-            get { return true; }
+            get
+            {
+                EnsureInitialized();
+                return _flip < PileCardRevealFlip / 2f;
+            }
+        }
+
+        /// <summary>
+        /// What turns, flips and grows: the card's back and front, about the
+        /// card's centre. Its world corners are where the card is on screen.
+        /// </summary>
+        public RectTransform BodyRect
+        {
+            get
+            {
+                EnsureInitialized();
+                return _body;
+            }
+        }
+
+        /// <summary>The card's shadow, turned and grown with the body and dropped straight down on screen.</summary>
+        public Image Shadow
+        {
+            get
+            {
+                EnsureInitialized();
+                return _shadow;
+            }
+        }
+
+        /// <summary>The front: `S` wide and `L` tall in card units, the right way up once the card has turned.</summary>
+        public RectTransform FrontRect
+        {
+            get
+            {
+                EnsureInitialized();
+                return _front;
+            }
+        }
+
+        /// <summary>The problem's first line, the multiplicand.</summary>
+        public Text MultiplicandText
+        {
+            get
+            {
+                EnsureInitialized();
+                return _multiplicandText;
+            }
+        }
+
+        /// <summary>The problem's second line, `×` and the multiplier.</summary>
+        public Text MultiplierText
+        {
+            get
+            {
+                EnsureInitialized();
+                return _multiplierText;
+            }
+        }
+
+        /// <summary>The rule under the problem, as wide as its wider line.</summary>
+        public RectTransform RuleRect
+        {
+            get
+            {
+                EnsureInitialized();
+                return _ruleRect;
+            }
+        }
+
+        /// <summary>The small log on the front.</summary>
+        public RectTransform FrontLogRect
+        {
+            get
+            {
+                EnsureInitialized();
+                return _frontLogRect;
+            }
+        }
+
+        /// <summary>The pile's name, on the front's log.</summary>
+        public Text FrontNameText
+        {
+            get
+            {
+                EnsureInitialized();
+                return _frontNameText;
+            }
+        }
+
+        /// <summary>How big the card is drawn, 1 at rest: <see cref="PileCardLiftScale"/> picked up, <see cref="PileCardRevealScale"/> turned over.</summary>
+        public float Scale
+        {
+            get
+            {
+                EnsureInitialized();
+                return _scale;
+            }
+        }
+
+        /// <summary>How far the card has turned in the screen's plane, in degrees clockwise: 0 face down, <see cref="PileCardRevealTurn"/> turned over.</summary>
+        public float Turn
+        {
+            get
+            {
+                EnsureInitialized();
+                return _turn;
+            }
         }
 
         /// <summary>The water: the pond-water tile over <c>PondWater</c>.</summary>
@@ -360,10 +538,126 @@ namespace Frogs.Unity.UI
             ShowFace(_rightPips, _rightFace);
 
             var turn = PadTurnFor(pile);
-            Turn(_rightPad, turn);
-            Turn(_rightPadShadow, turn);
-            Turn(_leftPad, turn + LeftPadHalfTurn);
-            Turn(_leftPadShadow, turn + LeftPadHalfTurn);
+            TurnGraphic(_rightPad, turn);
+            TurnGraphic(_rightPadShadow, turn);
+            TurnGraphic(_leftPad, turn + LeftPadHalfTurn);
+            TurnGraphic(_leftPadShadow, turn + LeftPadHalfTurn);
+
+            _frontNameText.text = NameFor(pile);
+        }
+
+        /// <summary>
+        /// Writes <paramref name="card"/>'s problem on the front: the
+        /// multiplicand over `×` and the multiplier, right-aligned, and a rule
+        /// under both as wide as the wider. The card is told the problem; it
+        /// never draws one, and it never shows the answer.
+        /// </summary>
+        /// <exception cref="ArgumentNullException"><paramref name="card"/> is null.</exception>
+        public void ShowProblem(Card card)
+        {
+            EnsureInitialized();
+
+            if (card == null)
+            {
+                throw new ArgumentNullException(nameof(card));
+            }
+
+            _multiplicandText.text = card.Multiplicand.ToString();
+            _multiplierText.text = string.Format(MultiplierFormat, card.Multiplier);
+
+            var ruleWidth = Mathf.Max(_multiplicandText.preferredWidth, _multiplierText.preferredWidth);
+            var ruleTop = RevealedCardProblemTop + (2f * RevealedCardProblemLinePitch) + RevealedCardRuleGap;
+            PlaceRect(
+                _ruleRect,
+                PileCardShortSide - RevealedCardProblemRight - ruleWidth,
+                ruleTop,
+                ruleWidth,
+                RevealedCardRuleThickness);
+        }
+
+        /// <summary>Face down, where it lies, unturned and at rest: how every card starts a turn.</summary>
+        public void LieFaceDown()
+        {
+            EnsureInitialized();
+            Pose(1f, 0f, 0f, ShadowPileCard, CardShadowOpacity);
+        }
+
+        /// <summary>
+        /// PC-6: <paramref name="timeFraction"/> of the way through the
+        /// pick-up's <see cref="PileCardLiftDuration"/>. The card grows to
+        /// <see cref="PileCardLiftScale"/> about its centre, still face down,
+        /// with <see cref="PileCardLiftEasing"/>, and its shadow deepens to
+        /// <see cref="ShadowPileCardLifted"/>.
+        /// </summary>
+        public void PickUp(float timeFraction)
+        {
+            EnsureInitialized();
+
+            var eased = PileCardLiftEasing.Ease(timeFraction);
+            var settled = Mathf.Clamp01(eased);
+
+            Pose(
+                Mathf.LerpUnclamped(1f, PileCardLiftScale, eased),
+                0f,
+                0f,
+                Mathf.Lerp(ShadowPileCard, ShadowPileCardLifted, settled),
+                Mathf.Lerp(CardShadowOpacity, LiftedShadowOpacity, settled));
+        }
+
+        /// <summary>
+        /// PC-7: <paramref name="timeFraction"/> of the way through the
+        /// turn-over's <see cref="PileCardRevealDuration"/>, as one motion
+        /// with <see cref="PileCardRevealEasing"/>: flipped about its own
+        /// vertical axis, turned clockwise, grown from
+        /// <see cref="PileCardLiftScale"/> to <see cref="PileCardRevealScale"/>,
+        /// and moved from <paramref name="from"/> to <paramref name="to"/>,
+        /// the card's own anchored positions at rest and where it lands.
+        /// </summary>
+        public void TurnOver(float timeFraction, Vector2 from, Vector2 to)
+        {
+            EnsureInitialized();
+
+            var eased = PileCardRevealEasing.Ease(timeFraction);
+
+            _rect.anchoredPosition = Vector2.LerpUnclamped(from, to, eased);
+
+            Pose(
+                Mathf.LerpUnclamped(PileCardLiftScale, PileCardRevealScale, eased),
+                PileCardRevealFlip * eased,
+                PileCardRevealTurn * eased,
+                ShadowPileCardLifted,
+                LiftedShadowOpacity);
+        }
+
+        // Draws the card at one moment of its motion. The body and its shadow
+        // turn and grow together about the card's centre; the flip narrows
+        // them along the card's own long side, which is its width face down.
+        // The shadow drops straight down on screen whatever the turn, and
+        // there is none once the front is up: the turned-over card lies flat.
+        void Pose(float scale, float flip, float turn, float shadowDepth, float shadowOpacity)
+        {
+            _scale = scale;
+            _flip = flip;
+            _turn = turn;
+
+            var across = scale * Mathf.Abs(Mathf.Cos(flip * Mathf.Deg2Rad));
+
+            // Unity's Z is anticlockwise-positive, so clockwise is negative.
+            var rotation = Quaternion.Euler(0f, 0f, -turn);
+            var size = new Vector3(across, scale, 1f);
+
+            _body.localRotation = rotation;
+            _body.localScale = size;
+
+            _shadow.rectTransform.localRotation = rotation;
+            _shadow.rectTransform.localScale = size;
+            _shadow.rectTransform.anchoredPosition = new Vector2(0f, -shadowDepth);
+            _shadow.color = WithOpacity(InkColor, shadowOpacity);
+
+            var faceDown = IsFaceDown;
+            _back.gameObject.SetActive(faceDown);
+            _front.gameObject.SetActive(!faceDown);
+            _shadow.gameObject.SetActive(faceDown);
         }
 
         // Unity does not run Awake() on AddComponent outside play mode — the
@@ -379,6 +673,7 @@ namespace Frogs.Unity.UI
 
             BuildHierarchy();
             SetPile(Pile.Easy);
+            LieFaceDown();
         }
 
         void BuildHierarchy()
@@ -390,14 +685,17 @@ namespace Frogs.Unity.UI
             // to the inside of the outline. Drawing the outline as the shape
             // underneath and clipping inside it looks the same as an outline
             // drawn on top, and needs no hollow sprite.
-            var shadow = AddImage("Shadow", _rect, RoundedSprite(PileCardRadius), WithOpacity(InkColor, CardShadowOpacity));
-            Fill(shadow.rectTransform, 0f);
-            shadow.rectTransform.anchoredPosition = new Vector2(0f, -ShadowPileCard);
+            _shadow = AddImage("Shadow", _rect, RoundedSprite(PileCardRadius), WithOpacity(InkColor, CardShadowOpacity));
+            Fill(_shadow.rectTransform, 0f);
+            _shadow.rectTransform.anchoredPosition = new Vector2(0f, -ShadowPileCard);
 
-            var border = AddImage("Outline", _rect, RoundedSprite(PileCardRadius), InkColor);
+            _body = Stretch("Body", _rect);
+            _back = Stretch("Back", _body);
+
+            var border = AddImage("Outline", _back, RoundedSprite(PileCardRadius), InkColor);
             Fill(border.rectTransform, 0f);
 
-            var inside = AddImage("Inside", _rect, RoundedSprite(PileCardRadius - PileCardBorderWidth), WhiteColor);
+            var inside = AddImage("Inside", _back, RoundedSprite(PileCardRadius - PileCardBorderWidth), WhiteColor);
             Fill(inside.rectTransform, PileCardBorderWidth);
             var mask = inside.gameObject.AddComponent<Mask>();
             mask.showMaskGraphic = false;
@@ -417,6 +715,66 @@ namespace Frogs.Unity.UI
             BuildPads();
             BuildDice();
             BuildLog();
+            BuildFront();
+        }
+
+        // PC-5: the front, `S` wide and `L` tall in card units, centred on the
+        // card and turned back the quarter turn the card will make, so that it
+        // is the right way up once the card has turned over. White, in the
+        // back's outline and corner. Every position is from its own outer
+        // top-left corner.
+        void BuildFront()
+        {
+            var frontGO = new GameObject("Front", typeof(RectTransform));
+            _front = (RectTransform)frontGO.transform;
+            _front.SetParent(_body, worldPositionStays: false);
+            _front.anchorMin = new Vector2(0.5f, 0.5f);
+            _front.anchorMax = new Vector2(0.5f, 0.5f);
+            _front.pivot = new Vector2(0.5f, 0.5f);
+            _front.sizeDelta = new Vector2(PileCardShortSide, PileCardLongSide);
+            _front.anchoredPosition = Vector2.zero;
+            _front.localRotation = Quaternion.Euler(0f, 0f, PileCardRevealTurn);
+
+            var border = AddImage("Outline", _front, RoundedSprite(PileCardRadius), InkColor);
+            Fill(border.rectTransform, 0f);
+
+            var inside = AddImage("Inside", _front, RoundedSprite(PileCardRadius - PileCardBorderWidth), WhiteColor);
+            Fill(inside.rectTransform, PileCardBorderWidth);
+
+            // The problem, stacked and right-aligned on one edge
+            // RevealedCardProblemRight in from the front's right edge, a line
+            // every RevealedCardProblemLinePitch from RevealedCardProblemTop.
+            var lineWidth = PileCardShortSide - RevealedCardProblemRight;
+            _multiplicandText = AddText("Multiplicand", _front, RevealedCardProblemSize, InkColor, TextAnchor.MiddleRight);
+            PlaceRect(_multiplicandText.rectTransform, 0f, RevealedCardProblemTop, lineWidth, RevealedCardProblemLinePitch);
+
+            _multiplierText = AddText("Multiplier", _front, RevealedCardProblemSize, InkColor, TextAnchor.MiddleRight);
+            PlaceRect(_multiplierText.rectTransform, 0f, RevealedCardProblemTop + RevealedCardProblemLinePitch, lineWidth, RevealedCardProblemLinePitch);
+
+            // The rule: Ink, round ends, RevealedCardRuleGap under the second
+            // line. ShowProblem sizes it to the wider line.
+            var rule = AddImage("Rule", _front, RoundedSprite(RevealedCardRuleThickness / 2f), InkColor);
+            _ruleRect = rule.rectTransform;
+            PlaceRect(_ruleRect, lineWidth, RevealedCardProblemTop + (2f * RevealedCardProblemLinePitch) + RevealedCardRuleGap, 0f, RevealedCardRuleThickness);
+
+            // The small log, centred with its cut end, RevealedCardLogBottom
+            // up from the front's bottom edge. It lies flat: no shadow.
+            var pairWidth = RevealedCardLogWidth + RevealedLogEndOverhang;
+            _frontNameText = BuildLogOn(
+                _front,
+                (PileCardShortSide - pairWidth) / 2f,
+                PileCardLongSide - RevealedCardLogBottom - RevealedCardLogHeight,
+                RevealedCardLogWidth,
+                RevealedCardLogHeight,
+                RevealedLogRadius,
+                RevealedLogOutline,
+                RevealedLogEndWidth,
+                RevealedLogEndOverhang,
+                RevealedCardNameSize,
+                RevealedNameStroke,
+                withShadow: false,
+                out _frontLogRect,
+                out _);
         }
 
         void BuildWater()
@@ -522,57 +880,86 @@ namespace Frogs.Unity.UI
         void BuildLog()
         {
             var pairWidth = PileCardLogWidth + LogEndOverhang;
-            var left = Mathf.Floor((PileCardLongSide - pairWidth) / 2f);
-            var top = PileCardShortSide - PileCardLogBottom - PileCardLogHeight;
 
-            var shadow = AddImage("LogShadow", _content, RoundedSprite(PileCardLogRadius), WithOpacity(InkColor, LogShadowOpacity));
-            var shadowRect = shadow.rectTransform;
-            PlaceRect(shadowRect, left, top + ShadowPileCardLog, PileCardLogWidth, PileCardLogHeight);
+            _nameText = BuildLogOn(
+                _content,
+                Mathf.Floor((PileCardLongSide - pairWidth) / 2f),
+                PileCardShortSide - PileCardLogBottom - PileCardLogHeight,
+                PileCardLogWidth,
+                PileCardLogHeight,
+                PileCardLogRadius,
+                PileCardLogOutline,
+                PileCardLogEndWidth,
+                LogEndOverhang,
+                PileCardNameSize,
+                PileCardNameOutline,
+                withShadow: true,
+                out _logRect,
+                out _logEndRect);
+        }
 
-            var border = AddImage("Log", _content, RoundedSprite(PileCardLogRadius), InkColor);
-            _logRect = border.rectTransform;
-            PlaceRect(_logRect, left, top, PileCardLogWidth, PileCardLogHeight);
+        // A log with the pile's name carved on it: the bark tiled along it at
+        // its inside's height inside an Ink outline, a cut end standing
+        // endOverhang past its right end, and the name in LogCarve with an Ink
+        // stroke nameStroke wide drawn behind it, so half of it shows outside
+        // the letters. The back's log drops ShadowPileCardLog; the front's
+        // lies flat. Returns the name.
+        static Text BuildLogOn(
+            RectTransform parent,
+            float left,
+            float top,
+            float width,
+            float height,
+            float radius,
+            float outline,
+            float endWidth,
+            float endOverhang,
+            float nameSize,
+            float nameStroke,
+            bool withShadow,
+            out RectTransform logRect,
+            out RectTransform endRect)
+        {
+            if (withShadow)
+            {
+                var shadow = AddImage("LogShadow", parent, RoundedSprite(radius), WithOpacity(InkColor, LogShadowOpacity));
+                PlaceRect(shadow.rectTransform, left, top + ShadowPileCardLog, width, height);
+            }
 
-            var inside = AddImage("Bark", _logRect, RoundedSprite(PileCardLogRadius - PileCardLogOutline), WhiteColor);
-            Fill(inside.rectTransform, PileCardLogOutline);
+            var border = AddImage("Log", parent, RoundedSprite(radius), InkColor);
+            logRect = border.rectTransform;
+            PlaceRect(logRect, left, top, width, height);
+
+            var inside = AddImage("Bark", logRect, RoundedSprite(radius - outline), WhiteColor);
+            Fill(inside.rectTransform, outline);
             var mask = inside.gameObject.AddComponent<Mask>();
             mask.showMaskGraphic = false;
 
             // The bark, tiled along the log at the height of its inside.
             var bark = AddRawImage("BarkTile", inside.rectTransform, Load(ref s_bark, BarkResource), WhiteColor);
             Fill(bark.rectTransform, 0f);
-            var insideHeight = PileCardLogHeight - (2f * PileCardLogOutline);
+            var insideHeight = height - (2f * outline);
             var tileWidth = insideHeight * BarkArtWidth / BarkArtHeight;
-            bark.uvRect = new Rect(0f, 0f, (PileCardLogWidth - (2f * PileCardLogOutline)) / tileWidth, 1f);
+            bark.uvRect = new Rect(0f, 0f, (width - (2f * outline)) / tileWidth, 1f);
 
             // The cut end: an Ink ellipse as tall as the log, filled LogEnd.
-            var end = AddImage("LogEnd", _content, EllipseSprite, InkColor);
+            var end = AddImage("LogEnd", parent, EllipseSprite, InkColor);
             end.type = Image.Type.Simple;
-            _logEndRect = end.rectTransform;
-            PlaceRect(_logEndRect, left + pairWidth - PileCardLogEndWidth, top, PileCardLogEndWidth, PileCardLogHeight);
+            endRect = end.rectTransform;
+            PlaceRect(endRect, left + width + endOverhang - endWidth, top, endWidth, height);
 
-            var endFill = AddImage("LogEndFill", _logEndRect, EllipseSprite, LogEndColor);
+            var endFill = AddImage("LogEndFill", endRect, EllipseSprite, LogEndColor);
             endFill.type = Image.Type.Simple;
-            Fill(endFill.rectTransform, PileCardLogOutline);
+            Fill(endFill.rectTransform, outline);
 
-            // The name, on the body, over the end: LogCarve with an Ink
-            // stroke PileCardNameOutline wide drawn behind it, so half of it
-            // shows outside the letters.
-            var nameGO = new GameObject("Name", typeof(RectTransform), typeof(Text));
-            _nameText = nameGO.GetComponent<Text>();
-            _nameText.font = Resources.GetBuiltinResource<Font>(BuiltinLabelFontName);
-            _nameText.fontSize = (int)PileCardNameSize;
-            _nameText.fontStyle = FontStyle.Bold;
-            _nameText.color = LogCarveColor;
-            _nameText.alignment = TextAnchor.MiddleCenter;
-            _nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _nameText.verticalOverflow = VerticalWrapMode.Overflow;
-            _nameText.raycastTarget = false;
-            _nameText.rectTransform.SetParent(_logRect, worldPositionStays: false);
-            Fill(_nameText.rectTransform, 0f);
+            // The name, on the body, over the end.
+            var name = AddText("Name", logRect, nameSize, LogCarveColor, TextAnchor.MiddleCenter);
+            Fill(name.rectTransform, 0f);
 
-            var lettering = nameGO.AddComponent<LetteringEffect>();
-            lettering.Configure(NameTrackingEm * PileCardNameSize, PileCardNameOutline / 2f, InkColor);
+            var lettering = name.gameObject.AddComponent<LetteringEffect>();
+            lettering.Configure(NameTrackingEm * nameSize, nameStroke / 2f, InkColor);
+
+            return name;
         }
 
         // Which two faces reach this pile, asked of Core's own mapping in
@@ -615,7 +1002,7 @@ namespace Frogs.Unity.UI
             }
         }
 
-        static void Turn(Graphic graphic, float degrees)
+        static void TurnGraphic(Graphic graphic, float degrees)
         {
             graphic.rectTransform.localEulerAngles = new Vector3(0f, 0f, degrees);
         }
@@ -688,6 +1075,32 @@ namespace Frogs.Unity.UI
             image.raycastTarget = false;
             image.rectTransform.SetParent(parent, worldPositionStays: false);
             return image;
+        }
+
+        static Text AddText(string name, RectTransform parent, float size, Color colour, TextAnchor alignment)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Text));
+            var text = go.GetComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>(BuiltinLabelFontName);
+            text.fontSize = (int)size;
+            text.fontStyle = FontStyle.Bold;
+            text.color = colour;
+            text.alignment = alignment;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.rectTransform.SetParent(parent, worldPositionStays: false);
+            return text;
+        }
+
+        // A rect filling its parent, turned and grown about its centre.
+        static RectTransform Stretch(string name, RectTransform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, worldPositionStays: false);
+            Fill(rect, 0f);
+            return rect;
         }
 
         static RectTransform Place(string name, RectTransform parent, float left, float top, float width, float height)

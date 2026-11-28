@@ -942,7 +942,15 @@ front). Every problem fits: no pile deals anything wider than three digits over
 | Its easing | `PileCardRevealEasing` | `cubic-bezier(0.3, 0.7, 0.25, 1)` — quick away, slow to land, no overshoot |
 | The flip | `PileCardRevealFlip` | 180° about the card's own vertical axis |
 | The quarter turn | `PileCardRevealTurn` | 90° clockwise, in the screen's plane |
-| Perspective for the flip | `PileCardFlipPerspective` | 2400 px from the canvas |
+| Perspective for the flip | `PileCardFlipPerspective` | 2400 px from the canvas. **Not built**: see below |
+
+**The built flip has no perspective (#406).** The app draws on an overlay
+canvas, which has no camera and draws everything flat. On it, a turn about
+the card's own vertical axis is the card's width going to nothing and coming
+back, with both edges the same height, so that is how the card flips. Every
+other row in this table is built as written. Whether the flip should have its
+perspective, and how, is
+[#542](https://github.com/derekwinters/connor-multiplying-frogs/issues/542).
 
 #### The proportions are derived, not chosen
 

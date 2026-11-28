@@ -80,14 +80,13 @@ namespace Frogs.Unity
         GameOverScreenView _gameOver;
         HowToPlayScreenView _howToPlay;
         TurnPanelView _turnPanel;
-        WorkingOutGridView _workingOutGrid;
         AnswerResultDialogView _answerResult;
         PlayerWonDialogView _playerWon;
         SettingsDialogView _settings;
         EndGameConfirmView _endGameConfirm;
 
         Game _game;
-        GameWorkingOutTurn _turn;
+        GameTurnPanelTurn _turn;
 
         // Which screen `How to play` was opened over, so that leaving it puts
         // the settings dialog back where it was rather than assuming the
@@ -181,7 +180,7 @@ namespace Frogs.Unity
             }
         }
 
-        /// <summary>[The turn panel](docs/specs/ui/turn-panel.md): its Ready and Rolling phases (#405).</summary>
+        /// <summary>[The turn panel](docs/specs/ui/turn-panel.md): Ready, Rolling and Solving (#405, #406).</summary>
         public TurnPanelView TurnPanel
         {
             get
@@ -191,13 +190,13 @@ namespace Frogs.Unity
             }
         }
 
-        /// <summary>[The working-out grid](docs/specs/ui/working-out-grid.md).</summary>
+        /// <summary>[The working-out grid](docs/specs/ui/working-out-grid.md): the turn panel's Solving phase, a child of it.</summary>
         public WorkingOutGridView WorkingOutGrid
         {
             get
             {
                 Initialize();
-                return _workingOutGrid;
+                return _turnPanel.WorkingOutGrid;
             }
         }
 
@@ -472,7 +471,6 @@ namespace Frogs.Unity
             _howToPlay = AddView<HowToPlayScreenView>(RootFor(CoreScreen.HowToPlay));
 
             _turnPanel = AddView<TurnPanelView>(RootFor(Dialog.TurnPanel));
-            _workingOutGrid = AddView<WorkingOutGridView>(RootFor(Dialog.TurnPanel));
             _answerResult = AddView<AnswerResultDialogView>(RootFor(Dialog.AnswerResult));
             _playerWon = AddView<PlayerWonDialogView>(RootFor(Dialog.PlayerWon));
             _settings = AddView<SettingsDialogView>(RootFor(Dialog.Settings));
@@ -488,7 +486,6 @@ namespace Frogs.Unity
             PrimeView(_gameOver.RectTransform);
             PrimeView(_howToPlay.RectTransform);
             PrimeView(_turnPanel.RectTransform);
-            PrimeView(_workingOutGrid.RectTransform);
             PrimeView(_answerResult.RectTransform);
             PrimeView(_playerWon.RectTransform);
             PrimeView(_settings.RectTransform);
@@ -543,8 +540,7 @@ namespace Frogs.Unity
             _board.SettingsButton.Clicked += OpenSettings;
             _board.RollPressed += StartTurn;
 
-            _turnPanel.SolvingReached += OpenWorkingOutGrid;
-            _workingOutGrid.AnswerSubmitted += ShowAnswerResult;
+            _turnPanel.WorkingOutGrid.AnswerSubmitted += ShowAnswerResult;
             _answerResult.TurnHandedOff += HandOffFinished;
             _playerWon.HandedOn += PlayerWonAcknowledged;
 
@@ -662,28 +658,16 @@ namespace Frogs.Unity
         // The board's `Roll` opens the turn panel in Ready, and rolls nothing:
         // docs/specs/ui/turn-panel.md TP-1. The panel's own `Roll` is what
         // asks Core to roll (TP-2), through the turn it is handed here.
+        //
+        // The panel carries the turn through all three phases itself, under
+        // the one Dialog.TurnPanel: the router never sees the phase change.
+        // Moving to Solving begins answering in Core, through the turn handed
+        // here, and the grid inside the panel is dealt that card.
         void StartTurn()
         {
-            // Last turn's grid is still open under the same root, and it is
-            // drawn after the panel. Put it away, at once: the root was not on
-            // screen, so there is nothing to fade.
-            _workingOutGrid.Dialog.Close();
-            _workingOutGrid.Dialog.AdvanceFade(Frogs.Unity.UI.DialogPanel.DialogFadeDuration);
-
-            _turnPanel.Initialize(new GameTurnPanelTurn(_game));
+            _turn = new GameTurnPanelTurn(_game);
+            _turnPanel.Initialize(_turn, _router);
             _router.OpenDialog(Dialog.TurnPanel);
-        }
-
-        // The panel has reached Solving, by its own clock or by a tap to skip.
-        // Until #406 builds the turn-over and the grid into the panel itself,
-        // Solving is the working-out grid as it already is, under the same
-        // one Dialog.TurnPanel: the router never sees the phase change.
-        void OpenWorkingOutGrid()
-        {
-            _game.BeginAnswering();
-
-            _turn = new GameWorkingOutTurn(_game);
-            _workingOutGrid.Initialize(_turn, _router);
         }
 
         // `Check it`. The submitted answer has already gone out through the
@@ -693,7 +677,7 @@ namespace Frogs.Unity
         // the router it closes itself through.
         void ShowAnswerResult(int submittedAnswer)
         {
-            _answerResult.Initialize(new GameAnswerResultTurn(_game, _turn.Resolution), _board, _router);
+            _answerResult.Initialize(new GameAnswerResultTurn(_game, _turn.WorkingOutTurn.Resolution), _board, _router);
         }
 
         // The frog has landed and the next player's turn has begun. Two things
@@ -794,11 +778,11 @@ namespace Frogs.Unity
 
         // --- The clock ------------------------------------------------------------
 
-        // Four of the six dialog views have no Update of their own, so their
+        // Three of the five dialog views have no Update of their own, so their
         // shared Dialog's cross-fade in has nothing advancing it and they would
-        // open at zero opacity and stay there. The other two run their own
-        // entering and hand-off sequences from their own Update and must not be
-        // advanced twice.
+        // open at zero opacity and stay there. The other two — the turn panel
+        // and the answer result — run their own sequences from their own
+        // Update and must not be advanced twice.
         void AdvanceCurrentDialogsFade(float deltaSeconds)
         {
             var dialog = _router.CurrentDialog;
@@ -810,10 +794,6 @@ namespace Frogs.Unity
 
             switch (dialog.Value)
             {
-                case Dialog.TurnPanel:
-                    _workingOutGrid.Dialog.AdvanceFade(deltaSeconds);
-                    break;
-
                 case Dialog.PlayerWon:
                     _playerWon.Dialog.AdvanceFade(deltaSeconds);
                     break;

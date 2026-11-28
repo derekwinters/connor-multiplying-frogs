@@ -187,7 +187,7 @@ Inside it, two columns:
   screen. It carries `Help me` at its **right** end, pinned to the panel's inner right edge, which is the keypad
   column's right edge. It is `GridHelpButtonHeight` tall, not the shared
   `ButtonHeight`, so that it sits exactly inside the `GridHeaderHeight` band
-  alongside the `GridCardReadoutHeight` pill it shares that band with.
+  alongside the chip it shares that band with.
 - `help` is a **right-aligned column**, its right edge `GridHelpGap` left of
   the grid's left edge, each item vertically centred on its own addition row.
   It moves with the grid, because an item belongs to the row beside it. The
@@ -273,12 +273,6 @@ the screen is built to.
 | Header row, down from the panel's top edge | `GridHeaderTop` | 44 px |
 | Gap between the header's three items | `GridHeaderGap` | 32 px |
 | `Work it out` | `GridPromptSize` | 44 px |
-| Card readout pill height — **retired, #402** | `GridCardReadoutHeight` | 96 px |
-| Card readout pill padding, each side — **retired, #402** | `GridCardReadoutPaddingX` | 32 px |
-| Card readout pill corner radius — **retired, #402** | `GridCardReadoutRadius` | 48 px — fully round |
-| Card readout pill outline — **retired, #402** | `GridCardReadoutBorderWidth` | 4 px `Ink` |
-| Card readout pill fill — **retired, #402** | `LilyWash` | `#EEF8DC` |
-| Card readout label — **retired, #402** | `GridCardReadoutLabelSize` | 40 px |
 | Addition rows a card is dealt | `GridAdditionRowsAtStart` | 2 rows |
 | Most addition rows the section can hold | `GridAdditionRowsMax` | 6 rows |
 | Fill of the cell the caret is in | `GridFocusFill` | `Lime`, `#87BD01` |
@@ -315,11 +309,15 @@ the screen is built to.
 > is pressed. 128 px holds the widest product any pile deals, `40 × 300` at
 > 122.5 px, with 5.5 px to spare.
 
-The six card readout pill rows are **retired** by the
-[turn panel](turn-panel.md#elements): the card is on screen beside the grid,
-so the pill would show it twice. They stay in the table until the turn panel's
-build removes them from the code. `GridHelpButtonHeight` keeps its 96 px for
-the other two reasons given below, the band and `MinTouchTarget`.
+The card readout pill's six rows (`GridCardReadoutHeight`,
+`GridCardReadoutPaddingX`, `GridCardReadoutRadius`,
+`GridCardReadoutBorderWidth`, its `LilyWash` fill and
+`GridCardReadoutLabelSize`) were **retired** by the
+[turn panel](turn-panel.md#elements) (#402): the card is on screen beside the
+grid, so the pill would show it twice. The turn panel's build removed the pill
+from the code (#406), and the rows left this table with it.
+`GridHelpButtonHeight` keeps its 96 px for the other two reasons given below,
+the band and `MinTouchTarget`.
 
 `GridAdditionRowsAtStart` and `GridAdditionRowsMax` are counts, not pixels. They
 are in this table anyway, because the number of rows the addition section starts
@@ -330,12 +328,12 @@ gets changed. They are the two rows on this table `Core` owns
 and the shell references them rather than keeping a copy.
 
 **`GridHelpButtonHeight` is 96 px rather than the shared `ButtonHeight` of
-112 px**, and it is the same 96 px as `GridCardReadoutHeight` and as the shared
-`MinTouchTarget`. All three coincide on purpose: the button has to fit inside
+112 px**, and it is the same 96 px as the player chip and as the shared
+`MinTouchTarget`. They coincide on purpose: the button has to fit inside
 the `GridHeaderHeight` (140 px) band that starts `GridHeaderTop` (44 px) down —
-which leaves exactly 96 px — it sits directly beside the card readout pill and
-would look wrong at a different height, and 96 px is the floor a touch target
-may not go below. A 112 px button there would overhang the band by 16 px. This
+which leaves exactly 96 px — it shares that band with the chip (and, until
+#402 retired it, with the 96 px card readout pill) and would look wrong at a
+different height, and 96 px is the floor a touch target may not go below. A 112 px button there would overhang the band by 16 px. This
 is the same kind of screen-local override as the title screen's
 `TitleButtonHeight` was, in the opposite direction, until
 [#484](https://github.com/derekwinters/connor-multiplying-frogs/issues/484) replaced

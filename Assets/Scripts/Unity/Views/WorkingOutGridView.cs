@@ -6,22 +6,31 @@ using UnityEngine.UI;
 // UnityEngine.UI also declares a Button type — the same collision
 // TurnPanelView.cs and GameBoardScreenView.cs work around — so the
 // shared components are pulled in by explicit alias, and a bare `Button`,
-// `ButtonKind`, `DialogPanel`, `FrogColours` or `PlayerChip` in this file
+// `ButtonKind`, `DialogPanel`, `PileCard` or `PlayerChip` in this file
 // always means the shared component's.
 using Button = Frogs.Unity.UI.Button;
 using ButtonKind = Frogs.Unity.UI.ButtonKind;
 using DialogPanel = Frogs.Unity.UI.DialogPanel;
-using FrogColours = Frogs.Unity.UI.FrogColours;
+using PileCard = Frogs.Unity.UI.PileCard;
 using PlayerChip = Frogs.Unity.UI.PlayerChip;
-using PlayerChipState = Frogs.Unity.UI.PlayerChipState;
 using RoundedRectSprite = Frogs.Unity.UI.RoundedRectSprite;
 
 namespace Frogs.Unity.Views
 {
     /// <summary>
-    /// The screen the multiplication actually gets done on —
-    /// docs/specs/ui/working-out-grid.md, built to that page and its three
-    /// committed 1:1 mockups, on the shared <see cref="DialogPanel"/> (#219).
+    /// The grid the multiplication actually gets done on —
+    /// docs/specs/ui/working-out-grid.md, built to that page and its
+    /// committed 1:1 mockups (#219).
+    ///
+    /// **It is the Solving phase of the turn panel, not a dialog of its own**
+    /// (#406). <see cref="TurnPanelView"/> lays it over its whole panel, so
+    /// this view is the panel's size and measures every region from the
+    /// panel's edges, exactly as the spec does. The header's chip and words
+    /// are the panel's; this view puts only `Help me` in that band. The card
+    /// is on screen beside the grid, turned over across the piles, so the
+    /// grid is centred in the space from the card's right edge to the keypad,
+    /// together with the room `Help me`'s products need, and there is no card
+    /// readout pill.
     ///
     /// **It decides no part of the grid's shape.** Which columns exist, which
     /// rows exist and which cells in each are printed rather than fillable all
@@ -52,9 +61,8 @@ namespace Frogs.Unity.Views
     /// grading them is #210's and showing the verdict is #224's.
     ///
     /// **Hardware back is inert here**, and it is inert the same way it is on
-    /// the roll-and-card dialog: by this view adding no handler at all and
-    /// nominating no least-destructive button on the shared Dialog. The router
-    /// (#213) already knows back does nothing over
+    /// the rest of the turn panel: by this view adding no handler at all. The
+    /// router (#213) already knows back does nothing over
     /// <see cref="Frogs.Core.Dialog.TurnPanel"/>; a second handler here
     /// could only disagree with it.
     /// </summary>
@@ -85,26 +93,22 @@ namespace Frogs.Unity.Views
         public const float GridHeaderTop = 44f;
         public const float GridHeaderGap = 32f;
         public const float GridPromptSize = 44f;
-        public const float GridCardReadoutHeight = 96f;
-        public const float GridCardReadoutPaddingX = 32f;
-        public const float GridCardReadoutRadius = 20f;
-        public const float GridCardReadoutBorderWidth = 3f;
-        public const float GridCardReadoutLabelSize = 40f;
         public const float KeypadTop = 216f;
-        public const float KeypadKeySize = 140f;
+        public const float KeypadKeySize = 124f;
         public const float KeypadKeyGap = 16f;
         public const float KeypadKeyRadius = 20f;
         public const float KeypadKeyBorderWidth = 3f;
         public const float KeypadKeyLabelSize = 56f;
         public const float KeypadBackspaceLabelSize = 40f;
         public const float KeypadClearLabelSize = 32f;
-        public const float KeypadWidth = 452f;
+        public const float KeypadWidth = 404f;
         public const float KeypadSubmitGap = 24f;
         public const float CheckButtonHeight = 128f;
         public const float GridHelpButtonHeight = 96f;
         public const float GridHelpButtonWidth = 320f;
         public const float GridHelpItemSize = 32f;
         public const float GridHelpGap = 32f;
+        public const float GridHelpColumnWidth = 128f;
 
         /// <summary>
         /// The carry box inside a carry strip's slot —
@@ -114,12 +118,11 @@ namespace Frogs.Unity.Views
         /// </summary>
         public static readonly Vector2 GridCarryBoxSize = new Vector2(56f, 52f);
 
-        // The dialog's own scrim, corners, padding, radius and cross-fade are
-        // the shared Dialog's constants, referenced rather than redeclared —
-        // DialogPanel.DialogPadding, DialogMaxWidth, DialogMaxHeight,
-        // DialogRadius, DialogScrimOpacity and DialogFadeDuration. This dialog
-        // is full-bleed: the panel *is* DialogMaxWidth by DialogMaxHeight,
-        // which is the canvas inset by SafeMargin on every side.
+        // The panel's size and padding are the shared Dialog's constants,
+        // referenced rather than redeclared — DialogPanel.DialogPadding,
+        // DialogMaxWidth and DialogMaxHeight. The turn panel is full-bleed:
+        // DialogMaxWidth by DialogMaxHeight, which is the canvas inset by
+        // SafeMargin on every side, and this view is laid over all of it.
 
         // The keypad's shape: three keys across, four rows down —
         // `1`–`9`, then backspace, `0`, `clear`. Counts, not measurements.
@@ -129,7 +132,6 @@ namespace Frogs.Unity.Views
         // Column zero is the operator column, in every row Core reports.
         const int OperatorColumn = 0;
 
-        const string PromptLabel = "Work it out";
         const string CheckItLabel = "Check it";
         const string HelpMeLabel = "Help me";
 
@@ -144,14 +146,6 @@ namespace Frogs.Unity.Views
         const string AddGlyph = "+";
         const string EqualsGlyph = "=";
         const string NoGlyph = "";
-
-        // The header's card readout, as the mockups write it: the problem, a
-        // separator, and the pile it came from in lower case — `331 × 41 ·
-        // hard pile`.
-        const string CardReadoutFormat = "{0} × {1} · {2}";
-        const string EasyPileName = "easy pile";
-        const string MediumPileName = "medium pile";
-        const string HardPileName = "hard pile";
 
         // No imported font — matches Button.cs's, PlayerChip.cs's,
         // DialogPanel.cs's and TurnPanelView.cs's own choice, for the
@@ -200,7 +194,6 @@ namespace Frogs.Unity.Views
         static Sprite s_cellSprite;
         static Sprite s_carryBoxSprite;
         static Sprite s_keySprite;
-        static Sprite s_readoutSprite;
 
         static Sprite CellSprite
         {
@@ -241,29 +234,9 @@ namespace Frogs.Unity.Views
             }
         }
 
-        static Sprite ReadoutSprite
-        {
-            get
-            {
-                if (s_readoutSprite == null)
-                {
-                    s_readoutSprite = RoundedRectSprite.CreateRoundedRect(Mathf.RoundToInt(GridCardReadoutRadius));
-                }
-
-                return s_readoutSprite;
-            }
-        }
-
         RectTransform _rect;
-        DialogPanel _dialog;
 
         RectTransform _headerRect;
-        PlayerChip _whoseChip;
-        Text _promptText;
-        RectTransform _cardReadoutRect;
-        Image _cardReadoutBorder;
-        Image _cardReadoutFill;
-        Text _cardReadoutText;
 
         RectTransform _gridRect;
         readonly List<GridRowKind> _rowKinds = new List<GridRowKind>();
@@ -318,7 +291,7 @@ namespace Frogs.Unity.Views
         /// </summary>
         public event Action<int> AnswerSubmitted;
 
-        /// <summary>The view's own <see cref="RectTransform"/> — the full canvas the dialog covers.</summary>
+        /// <summary>The view's own <see cref="RectTransform"/>: the turn panel, `DialogMaxWidth` × `DialogMaxHeight`, which every region is measured from.</summary>
         public RectTransform RectTransform
         {
             get
@@ -328,83 +301,13 @@ namespace Frogs.Unity.Views
             }
         }
 
-        /// <summary>The shared Dialog this is built on — full-bleed, and with no way to dismiss it.</summary>
-        public DialogPanel Dialog
-        {
-            get
-            {
-                EnsureInitialized();
-                return _dialog;
-            }
-        }
-
-        /// <summary>`header` — whose turn it is, and the card being worked.</summary>
+        /// <summary>The `header` band, inside the padding: this view puts `Help me` at its right end.</summary>
         public RectTransform HeaderRect
         {
             get
             {
                 EnsureInitialized();
                 return _headerRect;
-            }
-        }
-
-        /// <summary>The chip of the frog whose turn this is, active state.</summary>
-        public PlayerChip WhoseChip
-        {
-            get
-            {
-                EnsureInitialized();
-                return _whoseChip;
-            }
-        }
-
-        /// <summary>`Work it out` — the words beside the chip.</summary>
-        public Text PromptText
-        {
-            get
-            {
-                EnsureInitialized();
-                return _promptText;
-            }
-        }
-
-        /// <summary>The pill around the card readout.</summary>
-        public RectTransform CardReadoutRect
-        {
-            get
-            {
-                EnsureInitialized();
-                return _cardReadoutRect;
-            }
-        }
-
-        /// <summary>The readout pill's outline, <see cref="GridCardReadoutBorderWidth"/> of it.</summary>
-        public Image CardReadoutBorder
-        {
-            get
-            {
-                EnsureInitialized();
-                return _cardReadoutBorder;
-            }
-        }
-
-        /// <summary>The readout pill's fill, inside its outline.</summary>
-        public Image CardReadoutFill
-        {
-            get
-            {
-                EnsureInitialized();
-                return _cardReadoutFill;
-            }
-        }
-
-        /// <summary>The card being worked — `331 × 41 · hard pile`.</summary>
-        public Text CardReadoutText
-        {
-            get
-            {
-                EnsureInitialized();
-                return _cardReadoutText;
             }
         }
 
@@ -548,8 +451,8 @@ namespace Frogs.Unity.Views
         }
 
         /// <summary>
-        /// Points the grid at the turn it was opened on, and at the router
-        /// `Check it` navigates through, then opens it. The caret starts in
+        /// Points the grid at the turn it was dealt, and at the router
+        /// `Check it` navigates through. The caret starts in
         /// the **leftmost** answer cell — "typing fills the answer row left to
         /// right, which is the direction the answer is read in" (#305).
         ///
@@ -585,14 +488,12 @@ namespace Frogs.Unity.Views
             // The leftmost answer cell: the first box of the number, so the
             // first digit typed is the first digit read.
             MoveCaretTo(GridRowKind.AnswerRow, 0, _answerRow.FirstDigitColumn);
-
-            _dialog.Open();
         }
 
         /// <summary>
-        /// Re-reads the turn and redraws: the chip, the card readout, and the
-        /// whole grid, asked of <see cref="WorkingOutGrid.For"/> again at the
-        /// addition-row count the section currently holds.
+        /// Re-reads the turn and redraws the whole grid, asked of
+        /// <see cref="WorkingOutGrid.For"/> again at the addition-row count
+        /// the section currently holds.
         /// </summary>
         public void Refresh()
         {
@@ -603,18 +504,6 @@ namespace Frogs.Unity.Views
                 return;
             }
 
-            var frog = _turn.Frog;
-            _whoseChip.SetFrog(FrogColours.For(frog), _turn.FrogName);
-            _whoseChip.SetState(PlayerChipState.Active);
-
-            var card = _turn.Card;
-            _cardReadoutText.text = string.Format(
-                CardReadoutFormat,
-                card.Multiplicand,
-                card.Multiplier,
-                PileNameFor(_turn.Pile));
-
-            LayoutHeader();
             RebuildGrid();
         }
 
@@ -642,15 +531,13 @@ namespace Frogs.Unity.Views
                 _rect = gameObject.AddComponent<RectTransform>();
             }
 
-            _dialog = GetComponent<DialogPanel>();
-            if (_dialog == null)
-            {
-                _dialog = gameObject.AddComponent<DialogPanel>();
-            }
-
-            // Full-bleed: the panel is the shared Dialog's maximum, which is
-            // the canvas inset by SafeMargin on every side.
-            _dialog.SetSize(DialogPanel.DialogMaxWidth, DialogPanel.DialogMaxHeight);
+            // The turn panel's size, centred on whatever holds it: the turn
+            // panel lays this over its own panel, which is that size too.
+            _rect.anchorMin = new Vector2(0.5f, 0.5f);
+            _rect.anchorMax = new Vector2(0.5f, 0.5f);
+            _rect.pivot = new Vector2(0.5f, 0.5f);
+            _rect.sizeDelta = new Vector2(DialogPanel.DialogMaxWidth, DialogPanel.DialogMaxHeight);
+            _rect.anchoredPosition = Vector2.zero;
 
             BuildHeader();
             BuildGridContainer();
@@ -658,79 +545,22 @@ namespace Frogs.Unity.Views
             BuildKeypad();
         }
 
+        // The header band is the turn panel's, which draws the chip and the
+        // words in it. This view's part of it is `Help me`, at its right end.
         void BuildHeader()
         {
             var headerGO = new GameObject("Header", typeof(RectTransform));
             _headerRect = (RectTransform)headerGO.transform;
-            _headerRect.SetParent(_dialog.PanelRect, worldPositionStays: false);
+            _headerRect.SetParent(_rect, worldPositionStays: false);
             _headerRect.anchorMin = new Vector2(0f, 1f);
             _headerRect.anchorMax = new Vector2(0f, 1f);
             _headerRect.pivot = new Vector2(0f, 1f);
             _headerRect.sizeDelta = new Vector2(
-                _dialog.PanelRect.rect.width - (2f * DialogPanel.DialogPadding),
+                DialogPanel.DialogMaxWidth - (2f * DialogPanel.DialogPadding),
                 PlayerChip.PlayerChipHeight);
             _headerRect.anchoredPosition = new Vector2(DialogPanel.DialogPadding, -GridHeaderTop);
 
-            var chipGO = new GameObject("WhoseChip", typeof(RectTransform));
-            var chipRect = (RectTransform)chipGO.transform;
-            chipRect.SetParent(_headerRect, worldPositionStays: false);
-            chipRect.anchorMin = new Vector2(0f, 0.5f);
-            chipRect.anchorMax = new Vector2(0f, 0.5f);
-            chipRect.pivot = new Vector2(0f, 0.5f);
-            chipRect.anchoredPosition = Vector2.zero;
-            _whoseChip = chipGO.AddComponent<PlayerChip>();
-
-            // Unity does not run Awake() on AddComponent outside play mode,
-            // and the chip sizes itself when it builds. Touch its rect so it
-            // builds now, while the header is being laid out.
-            chipRect = _whoseChip.RectTransform;
-
-            _promptText = BuildText("Prompt", _headerRect, GridPromptSize, LineColor, TextAnchor.MiddleLeft);
-            _promptText.text = PromptLabel;
-
-            var promptRect = _promptText.rectTransform;
-            promptRect.anchorMin = new Vector2(0f, 0.5f);
-            promptRect.anchorMax = new Vector2(0f, 0.5f);
-            promptRect.pivot = new Vector2(0f, 0.5f);
-
-            var readoutGO = new GameObject("CardReadout", typeof(RectTransform), typeof(Image));
-            _cardReadoutBorder = readoutGO.GetComponent<Image>();
-            _cardReadoutBorder.sprite = ReadoutSprite;
-            _cardReadoutBorder.type = Image.Type.Sliced;
-            _cardReadoutBorder.color = FaintColor;
-            _cardReadoutBorder.raycastTarget = false;
-
-            _cardReadoutRect = _cardReadoutBorder.rectTransform;
-            _cardReadoutRect.SetParent(_headerRect, worldPositionStays: false);
-            _cardReadoutRect.anchorMin = new Vector2(0f, 0.5f);
-            _cardReadoutRect.anchorMax = new Vector2(0f, 0.5f);
-            _cardReadoutRect.pivot = new Vector2(0f, 0.5f);
-
-            var readoutFillGO = new GameObject("CardReadoutFill", typeof(RectTransform), typeof(Image));
-            _cardReadoutFill = readoutFillGO.GetComponent<Image>();
-            _cardReadoutFill.sprite = ReadoutSprite;
-            _cardReadoutFill.type = Image.Type.Sliced;
-            _cardReadoutFill.color = PaperColor;
-            _cardReadoutFill.raycastTarget = false;
-
-            var readoutFillRect = _cardReadoutFill.rectTransform;
-            readoutFillRect.SetParent(_cardReadoutRect, worldPositionStays: false);
-            readoutFillRect.anchorMin = Vector2.zero;
-            readoutFillRect.anchorMax = Vector2.one;
-            readoutFillRect.offsetMin = new Vector2(GridCardReadoutBorderWidth, GridCardReadoutBorderWidth);
-            readoutFillRect.offsetMax = new Vector2(-GridCardReadoutBorderWidth, -GridCardReadoutBorderWidth);
-
-            _cardReadoutText = BuildText("CardReadoutLabel", _cardReadoutRect, GridCardReadoutLabelSize, InkColor, TextAnchor.MiddleCenter);
-            _cardReadoutText.fontStyle = FontStyle.Bold;
-            var readoutTextRect = _cardReadoutText.rectTransform;
-            readoutTextRect.anchorMin = Vector2.zero;
-            readoutTextRect.anchorMax = Vector2.one;
-            readoutTextRect.offsetMin = Vector2.zero;
-            readoutTextRect.offsetMax = Vector2.zero;
-
             _helpMeButton = BuildHelpMe();
-
-            LayoutHeader();
         }
 
         Button BuildHelpMe()
@@ -753,29 +583,11 @@ namespace Frogs.Unity.Views
             return button;
         }
 
-        // The header is one row: the chip, the prompt, then the card readout,
-        // GridHeaderGap apart. The two labels are content-sized, so the row is
-        // laid out again whenever the card changes rather than positioned once
-        // at build time.
-        void LayoutHeader()
-        {
-            var promptWidth = _promptText.preferredWidth;
-            var promptRect = _promptText.rectTransform;
-            promptRect.sizeDelta = new Vector2(promptWidth, GridPromptSize);
-            promptRect.anchoredPosition = new Vector2(PlayerChip.PlayerChipWidth + GridHeaderGap, 0f);
-
-            var readoutWidth = _cardReadoutText.preferredWidth + (2f * GridCardReadoutPaddingX);
-            _cardReadoutRect.sizeDelta = new Vector2(readoutWidth, GridCardReadoutHeight);
-            _cardReadoutRect.anchoredPosition = new Vector2(
-                PlayerChip.PlayerChipWidth + GridHeaderGap + promptWidth + GridHeaderGap,
-                0f);
-        }
-
         void BuildGridContainer()
         {
             var gridGO = new GameObject("Grid", typeof(RectTransform));
             _gridRect = (RectTransform)gridGO.transform;
-            _gridRect.SetParent(_dialog.PanelRect, worldPositionStays: false);
+            _gridRect.SetParent(_rect, worldPositionStays: false);
             _gridRect.anchorMin = new Vector2(0f, 1f);
             _gridRect.anchorMax = new Vector2(0f, 1f);
             _gridRect.pivot = new Vector2(0f, 1f);
@@ -972,21 +784,27 @@ namespace Frogs.Unity.Views
             return total + ((parts - 1) * GridCellGap);
         }
 
-        // docs/specs/ui/working-out-grid.md#anchors: the keypad and `Check it`
-        // are pinned right, DialogPadding from the panel edge, and the grid is
-        // centred in the space left over — which is the panel inside its
-        // padding, less the keypad column, and below the header band.
+        // docs/specs/ui/working-out-grid.md#anchors and turn-panel.md#anchors:
+        // the keypad and `Check it` are pinned right, DialogPadding from the
+        // panel edge, and the grid is centred in the space left over — from
+        // the turned-over card's right edge to the keypad, below the header
+        // band — together with the GridHelpColumnWidth + GridHelpGap kept on
+        // its left for `help`, as one block, so the grid does not move across
+        // when `Help me` is pressed. An odd pixel goes right, or down.
         Vector2 GridOrigin(float width, float height)
         {
-            var panel = _dialog.PanelRect.rect;
+            var panel = _rect.rect;
 
-            var regionLeft = DialogPanel.DialogPadding;
+            var regionLeft = DialogPanel.DialogPadding + PileCard.PileCardLongSide;
             var regionRight = panel.width - DialogPanel.DialogPadding - KeypadWidth;
             var regionTop = GridHeaderHeight;
             var regionBottom = panel.height - DialogPanel.DialogPadding;
 
-            var left = regionLeft + ((regionRight - regionLeft - width) / 2f);
-            var top = regionTop + ((regionBottom - regionTop - height) / 2f);
+            var kept = GridHelpColumnWidth + GridHelpGap;
+            var block = kept + width;
+
+            var left = regionLeft + Mathf.Floor((regionRight - regionLeft - block) / 2f) + kept;
+            var top = regionTop + Mathf.Floor((regionBottom - regionTop - height) / 2f);
 
             return new Vector2(left, -top);
         }
@@ -1275,7 +1093,7 @@ namespace Frogs.Unity.Views
         {
             var helpGO = new GameObject("Help", typeof(RectTransform));
             _helpRect = (RectTransform)helpGO.transform;
-            _helpRect.SetParent(_dialog.PanelRect, worldPositionStays: false);
+            _helpRect.SetParent(_rect, worldPositionStays: false);
             _helpRect.anchorMin = new Vector2(0f, 1f);
             _helpRect.anchorMax = new Vector2(0f, 1f);
             _helpRect.pivot = new Vector2(0f, 1f);
@@ -1290,7 +1108,7 @@ namespace Frogs.Unity.Views
 
             var keypadGO = new GameObject("Keypad", typeof(RectTransform));
             _keypadRect = (RectTransform)keypadGO.transform;
-            _keypadRect.SetParent(_dialog.PanelRect, worldPositionStays: false);
+            _keypadRect.SetParent(_rect, worldPositionStays: false);
             _keypadRect.anchorMin = new Vector2(1f, 1f);
             _keypadRect.anchorMax = new Vector2(1f, 1f);
             _keypadRect.pivot = new Vector2(1f, 1f);
@@ -1754,21 +1572,6 @@ namespace Frogs.Unity.Views
         static Color UnfocusedFillFor(GridRowKind rowKind)
         {
             return rowKind == GridRowKind.AnswerRow ? AnswerTintColor : PaperColor;
-        }
-
-        static string PileNameFor(Pile pile)
-        {
-            switch (pile)
-            {
-                case Pile.Easy:
-                    return EasyPileName;
-                case Pile.Medium:
-                    return MediumPileName;
-                case Pile.Hard:
-                    return HardPileName;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(pile), pile, "unhandled pile.");
-            }
         }
 
         WorkingOutGridCell FindCell(GridRowKind kind, int ordinal, int column)
