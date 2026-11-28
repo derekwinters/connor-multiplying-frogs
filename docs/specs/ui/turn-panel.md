@@ -508,6 +508,16 @@ agreed has no pill.
 The panel moves forward one phase at a time and never back, the way `TurnPhase`
 does.
 
+In `Core` (#404) the panel is one dialog, `Dialog.TurnPanel`, in every phase.
+The router never sees the phase, so a turn opens one dialog between the board's
+`Roll` and `Check it`, and back is inert because that one dialog is. The phase
+is a `TurnPanelPhase` (`Ready`, `Rolling`, `Solving`), held by a `TurnPanel`
+that starts in `Ready` and refuses any move except one step forward. Missing
+out a phase, stepping back, staying put and going past `Solving` are all
+refused. A tap to [skip the animation](#tp-8) obeys the rule too. It can only
+happen once `Roll` has been pressed, so it is always the one step from
+`Rolling` to `Solving`.
+
 ### What the corners do
 
 The turned-over card's corner is `PileCardRadius` × 9/5 = 46.8 px, and the

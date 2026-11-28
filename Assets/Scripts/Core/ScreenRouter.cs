@@ -4,7 +4,7 @@ namespace Frogs.Core
 {
     /// <summary>
     /// The traffic cop — issue #213. Owns which one of five
-    /// <see cref="Screen"/>s is current, which one of six <see cref="Dialog"/>s
+    /// <see cref="Screen"/>s is current, which one of five <see cref="Dialog"/>s
     /// (if any) is layered over it, and what the hardware back button does in
     /// every state.
     ///
@@ -146,13 +146,12 @@ namespace Frogs.Core
                     CloseDialog();
                     break;
 
-                // roll-and-card.md, working-out-grid.md, answer-result.md,
+                // turn-panel.md TP-9 ("in any phase"), answer-result.md,
                 // player-won.md #behaviour: "Hardware back does nothing."
-                // Genuinely inert — not a close, because all four sit inside a
-                // single turn's own chain, where a stray press should not
+                // Genuinely inert — not a close, because all three sit inside
+                // a single turn's own chain, where a stray press should not
                 // fast-forward past something the game stopped to show.
-                case Dialog.RollAndCard:
-                case Dialog.WorkingOutGrid:
+                case Dialog.TurnPanel:
                 case Dialog.AnswerResult:
                 case Dialog.PlayerWon:
                     break;
@@ -193,7 +192,7 @@ namespace Frogs.Core
                 // screen." Which page that screen is on is the screen's own
                 // and nothing this type can see, so this is the one screen
                 // where the router holds no opinion and the view runs the
-                // rule — the same shape as the four dialogs a turn opens.
+                // rule — the same shape as the three dialogs a turn opens.
                 // Inert rather than "leaves": a press in the middle of five
                 // pages must not jump out of the sequence.
                 case Screen.HowToPlay:

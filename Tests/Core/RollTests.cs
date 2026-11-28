@@ -88,7 +88,7 @@ namespace Frogs.Core.Tests
         }
 
         // The face-to-pile table, read off the pile labels in the board
-        // photograph and repeated in ADR-0002 and docs/specs/ui/roll-and-card.md:
+        // photograph and repeated in ADR-0002 and docs/specs/ui/turn-panel.md#invariants:
         // 1 or 2 -> Easy, 3 or 4 -> Medium, 5 or 6 -> Hard. Asserted face by
         // face so a single row moving is visible in the diff.
         [TestCase(1, Pile.Easy)]

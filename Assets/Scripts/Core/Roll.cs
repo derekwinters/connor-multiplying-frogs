@@ -23,7 +23,7 @@ namespace Frogs.Core
 
         // The face-to-pile boundaries, read off the pile labels in the board
         // photograph (docs/specs/reference/index.md#the-pile-labels) and
-        // repeated in ADR-0002 and docs/specs/ui/roll-and-card.md: 1 or 2 is
+        // repeated in ADR-0002 and docs/specs/ui/turn-panel.md#invariants: 1 or 2 is
         // the Easy pile, 3 or 4 the Medium pile, 5 or 6 the Hard pile.
         const int EasyPileHighestFace = 2;
         const int MediumPileHighestFace = 4;

@@ -6,7 +6,7 @@ namespace Frogs.Core.Tests
 {
     /// <summary>
     /// The traffic cop — issue #213. Owns which one of five screens is
-    /// current, which one of six dialogs (if any) is layered over it, and
+    /// current, which one of five dialogs (if any) is layered over it, and
     /// what the hardware back button does in every state, per the
     /// back-button table on the issue and each screen page's own
     /// `## Behaviour` section.
@@ -64,12 +64,12 @@ namespace Frogs.Core.Tests
             Assert.That(router.CurrentDialog, Is.Null);
         }
 
-        // roll-and-card.md, working-out-grid.md, answer-result.md,
-        // player-won.md #behaviour: "Hardware back does nothing." Not a
-        // close — genuinely inert, per shared-components.md#dialog's
-        // now-amended invariant, which counts four of them.
-        [TestCase(Dialog.RollAndCard)]
-        [TestCase(Dialog.WorkingOutGrid)]
+        // turn-panel.md TP-9, answer-result.md, player-won.md #behaviour:
+        // "Hardware back does nothing." Not a close — genuinely inert, per
+        // shared-components.md#dialog's invariant, which now counts three of
+        // them: the turn panel took the place of roll and card and the
+        // working-out grid (#404).
+        [TestCase(Dialog.TurnPanel)]
         [TestCase(Dialog.AnswerResult)]
         [TestCase(Dialog.PlayerWon)]
         public void HandleBack_WithAnInertDialogOpen_IsANoOp(Dialog inertDialog)
@@ -82,6 +82,46 @@ namespace Frogs.Core.Tests
 
             Assert.That(router.CurrentScreen, Is.EqualTo(Screen.GameBoard));
             Assert.That(router.CurrentDialog, Is.EqualTo(inertDialog));
+        }
+
+        // TP-9 holds in every phase because the phase is the panel's own and
+        // the router never sees it: one dialog value, one inert back.
+        [Test]
+        public void HandleBack_WithTheTurnPanelOpen_DoesNothing_AndFiresNoChange()
+        {
+            var router = new ScreenRouter();
+            router.NavigateToScreen(Screen.GameBoard);
+            router.OpenDialog(Dialog.TurnPanel);
+            var changes = 0;
+            router.StateChanged += () => changes++;
+
+            router.HandleBack();
+
+            Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
+            Assert.That(router.AppExitRequested, Is.False);
+            Assert.That(changes, Is.Zero);
+        }
+
+        // Opening settings while the turn panel is open behaves exactly as it
+        // did while roll and card was open: shared-components.md#dialog's
+        // "a dialog never opens over another dialog", so the panel is closed
+        // before settings becomes current. #404 changes which dialog a turn
+        // holds, not how the router swaps one for another.
+        [Test]
+        public void OpeningSettings_OverTheTurnPanel_ClosesThePanelBeforeSettingsBecomesCurrent()
+        {
+            var router = new ScreenRouter();
+            router.NavigateToScreen(Screen.GameBoard);
+            router.OpenDialog(Dialog.TurnPanel);
+
+            var observed = new List<Dialog?>();
+            router.StateChanged += () => observed.Add(router.CurrentDialog);
+
+            router.OpenDialog(Dialog.Settings);
+
+            Assert.That(observed, Is.EqualTo(new Dialog?[] { null, Dialog.Settings }));
+            Assert.That(router.CurrentScreen, Is.EqualTo(Screen.GameBoard));
+            Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.Settings));
         }
 
         // how-to-play.md#invariants: it "replaces what is on screen rather
@@ -142,8 +182,7 @@ namespace Frogs.Core.Tests
         [TestCase(Screen.HowToPlay, null)]
         [TestCase(Screen.GameBoard, Dialog.Settings)]
         [TestCase(Screen.GameBoard, Dialog.EndGameConfirm)]
-        [TestCase(Screen.GameBoard, Dialog.RollAndCard)]
-        [TestCase(Screen.GameBoard, Dialog.WorkingOutGrid)]
+        [TestCase(Screen.GameBoard, Dialog.TurnPanel)]
         [TestCase(Screen.GameBoard, Dialog.AnswerResult)]
         [TestCase(Screen.GameBoard, Dialog.PlayerWon)]
         public void HandleBack_AnywhereOtherThanTheTitleScreen_NeverSignalsAppExit(
@@ -200,15 +239,15 @@ namespace Frogs.Core.Tests
         {
             var router = new ScreenRouter();
             router.NavigateToScreen(Screen.GameBoard);
-            router.OpenDialog(Dialog.RollAndCard);
+            router.OpenDialog(Dialog.TurnPanel);
 
             var observed = new List<Dialog?>();
             router.StateChanged += () => observed.Add(router.CurrentDialog);
 
-            router.OpenDialog(Dialog.WorkingOutGrid);
+            router.OpenDialog(Dialog.AnswerResult);
 
-            Assert.That(observed, Is.EqualTo(new Dialog?[] { null, Dialog.WorkingOutGrid }));
-            Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.WorkingOutGrid));
+            Assert.That(observed, Is.EqualTo(new Dialog?[] { null, Dialog.AnswerResult }));
+            Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.AnswerResult));
         }
 
         // game-board.md#behaviour: "When the last frog gets home, the game
@@ -233,8 +272,7 @@ namespace Frogs.Core.Tests
         // — are what a later screen's button handler calls; this test drives
         // them in the order a real game visits every node, and checks the
         // graph lands where it says at each step. Dialog-to-dialog edges
-        // (roll-and-card → working-out grid → answer result, and settings →
-        // end-game confirm) are OpenDialog calls: close-then-open, never two
+        // (turn panel → answer result, and settings → end-game confirm) are OpenDialog calls: close-then-open, never two
         // dialogs current at once.
         [Test]
         public void DrivingTheRouter_ThroughTheWholeNavigationGraph_LandsOnTheExpectedScreenAtEveryStep()
@@ -252,16 +290,13 @@ namespace Frogs.Core.Tests
             Assert.That(router.CurrentScreen, Is.EqualTo(Screen.GameBoard));
             Assert.That(router.CurrentDialog, Is.Null);
 
-            // Game board --Roll--> [Roll and card]
-            router.OpenDialog(Dialog.RollAndCard);
+            // Game board --Roll--> [Turn panel], where roll and card used to open
+            router.OpenDialog(Dialog.TurnPanel);
             Assert.That(router.CurrentScreen, Is.EqualTo(Screen.GameBoard));
-            Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.RollAndCard));
+            Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
 
-            // [Roll and card] --Solve it--> [Working-out grid]
-            router.OpenDialog(Dialog.WorkingOutGrid);
-            Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.WorkingOutGrid));
-
-            // [Working-out grid] --Check it--> [Answer result]
+            // [Turn panel] --Check it--> [Answer result]. Solving is a phase
+            // of the turn panel, not a dialog of its own (turn-panel.md).
             router.OpenDialog(Dialog.AnswerResult);
             Assert.That(router.CurrentDialog, Is.EqualTo(Dialog.AnswerResult));
 

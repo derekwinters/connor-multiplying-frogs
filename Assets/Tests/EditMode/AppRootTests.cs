@@ -112,8 +112,8 @@ namespace Frogs.Unity.EditModeTests
                 AssertViewUnder<GameOverScreenView>(root.RootFor(CoreScreen.GameOver));
                 AssertViewUnder<HowToPlayScreenView>(root.RootFor(CoreScreen.HowToPlay));
 
-                AssertViewUnder<RollAndCardDialogView>(root.RootFor(Dialog.RollAndCard));
-                AssertViewUnder<WorkingOutGridView>(root.RootFor(Dialog.WorkingOutGrid));
+                AssertViewUnder<RollAndCardDialogView>(root.RootFor(Dialog.TurnPanel));
+                AssertViewUnder<WorkingOutGridView>(root.RootFor(Dialog.TurnPanel));
                 AssertViewUnder<AnswerResultDialogView>(root.RootFor(Dialog.AnswerResult));
                 AssertViewUnder<PlayerWonDialogView>(root.RootFor(Dialog.PlayerWon));
                 AssertViewUnder<SettingsDialogView>(root.RootFor(Dialog.Settings));
@@ -211,7 +211,7 @@ namespace Frogs.Unity.EditModeTests
                 // Roll -> roll and card.
                 Tap(root.Board.RollButton);
 
-                Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.RollAndCard));
+                Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
                 Assert.That(game.Phase, Is.EqualTo(TurnPhase.RolledAndCardDrawn), "Core rolled, not the dialog");
                 Assert.That(
                     root.RollAndCard.MultiplicandText.text, Is.EqualTo(game.DrawnCard.Multiplicand.ToString()),
@@ -222,7 +222,7 @@ namespace Frogs.Unity.EditModeTests
                 var card = game.DrawnCard;
                 Tap(root.RollAndCard.SolveItButton);
 
-                Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.WorkingOutGrid));
+                Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
                 Assert.That(game.Phase, Is.EqualTo(TurnPhase.Answering));
                 Assert.That(
                     root.WorkingOutGrid.CardReadoutText.text, Does.Contain(card.Multiplicand.ToString()),

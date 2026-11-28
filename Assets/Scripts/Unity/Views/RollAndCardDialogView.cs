@@ -37,7 +37,7 @@ namespace Frogs.Unity.Views
     /// - **It does not handle hardware back.** Back is inert on this dialog,
     ///   and it is inert because the alternative is losing a drawn card. The
     ///   router already knows that (<c>ScreenRouter.HandleBack</c> does
-    ///   nothing for <see cref="Frogs.Core.Dialog.RollAndCard"/>), so the way
+    ///   nothing for <see cref="Frogs.Core.Dialog.TurnPanel"/>), so the way
     ///   to be inert here is to add no handler at all — and to nominate no
     ///   least-destructive button on the shared Dialog, which is what would
     ///   otherwise turn a back press into a `Solve it`.
@@ -939,7 +939,7 @@ namespace Frogs.Unity.Views
             // this asks the router to open it and says the press happened.
             if (_router != null)
             {
-                _router.OpenDialog(Frogs.Core.Dialog.WorkingOutGrid);
+                _router.OpenDialog(Frogs.Core.Dialog.TurnPanel);
             }
 
             var handler = SolveItPressed;
