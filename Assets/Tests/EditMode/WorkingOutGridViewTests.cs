@@ -17,9 +17,8 @@ using Frogs.Unity.Views;
 using Button = Frogs.Unity.UI.Button;
 using ButtonKind = Frogs.Unity.UI.ButtonKind;
 using DialogPanel = Frogs.Unity.UI.DialogPanel;
-using FrogColours = Frogs.Unity.UI.FrogColours;
+using PileCard = Frogs.Unity.UI.PileCard;
 using PlayerChip = Frogs.Unity.UI.PlayerChip;
-using PlayerChipState = Frogs.Unity.UI.PlayerChipState;
 // Frogs.Core declares a Screen too — the router's, one of the game's screens —
 // and the raycast harness below wants the engine's, in pixels. Same treatment
 // as Button: a bare `Screen` in this file always means UnityEngine's.
@@ -55,6 +54,10 @@ namespace Frogs.Unity.EditModeTests
         // columns (`13571`); `68 × 5` needs three (`340`)" — plus the operator
         // column, in both.
         const int EasyColumnCount = 4;
+
+        // The turned-over card's right edge, from the panel's: it fills the
+        // pile column at the content's left edge (turn-panel.md#anchors).
+        const float CardRightEdge = DialogPanel.DialogPadding + PileCard.PileCardLongSide;
         const int HardColumnCount = 6;
 
         // The operator column is column 0 on every row, and is never typed
@@ -700,7 +703,7 @@ namespace Frogs.Unity.EditModeTests
         }
 
         [Test]
-        public void HardwareBack_LeavesTheGridOpenAndUnchanged_AndNothingHereDismissesTheDialog()
+        public void HardwareBack_LeavesTheGridUnchanged_AndNothingHereDismissesThePanel()
         {
             var turn = Turn(Pile.Hard);
             var router = new ScreenRouter();
@@ -718,15 +721,14 @@ namespace Frogs.Unity.EditModeTests
                 router.HandleBack();
 
                 Assert.That(router.CurrentDialog, Is.EqualTo(Frogs.Core.Dialog.TurnPanel), "back does not dismiss");
-                Assert.That(view.Dialog.IsOpen, Is.True);
                 Assert.That(CellTexts(view), Is.EqualTo(before), "and changes no cell");
                 Assert.That(turn.Submitted, Is.Empty, "back does not press `Check it` either");
 
-                // The shared Dialog routes back to whichever button an
-                // instance nominates as least destructive. This dialog
-                // nominates none, which is what makes back inert rather than a
-                // `Check it` in disguise.
-                Assert.That(view.Dialog.LeastDestructiveButton, Is.Null);
+                // The grid is the turn panel's Solving phase, not a dialog of
+                // its own (#406): there is no second Dialog here whose
+                // least-destructive button back could press. The panel's own
+                // nominates none (TurnPanelViewTests).
+                Assert.That(view.GetComponentsInChildren<DialogPanel>(true), Is.Empty, "no dialog of its own");
 
                 // The router owns hardware back (#213); this view must not add
                 // a second handler that could disagree with it.
@@ -737,14 +739,8 @@ namespace Frogs.Unity.EditModeTests
                     Is.Empty,
                     "hardware back is the router's, not this view's");
 
-                // No tap-outside, no close cross: the only affordances on this
-                // dialog are the keys, the cells and `Check it`.
-                Assert.That(
-                    view.Dialog.Scrim.GetComponents<MonoBehaviour>()
-                        .OfType<IPointerClickHandler>()
-                        .ToArray(),
-                    Is.Empty,
-                    "no tap-outside-to-dismiss");
+                // No close cross: the only affordances here are the keys, the
+                // cells, `Help me` and `Check it`.
                 Assert.That(
                     DeclaredMembers(typeof(WorkingOutGridView))
                         .Where(name => name.IndexOf("Dismiss", StringComparison.OrdinalIgnoreCase) >= 0
@@ -853,7 +849,7 @@ namespace Frogs.Unity.EditModeTests
 
             try
             {
-                var panel = view.Dialog.PanelRect;
+                var panel = view.RectTransform;
 
                 // As dealt, at today's numbers: a 732 px grid, unchanged from
                 // the committed mockups.
@@ -941,7 +937,7 @@ namespace Frogs.Unity.EditModeTests
                     // GridHelpButtonWidth x GridHelpButtonHeight, which is the
                     // one geometry override this button has: 96 px rather than
                     // the shared ButtonHeight, so it sits inside the
-                    // GridHeaderHeight band beside the card readout pill.
+                    // GridHeaderHeight band.
                     Assert.That(
                         button.RectTransform.rect.size,
                         Is.EqualTo(new Vector2(
@@ -952,7 +948,7 @@ namespace Frogs.Unity.EditModeTests
                         Is.Not.EqualTo(Button.ButtonHeight),
                         "the header band is 96 px tall; a 112 px button overhangs it by 16");
 
-                    var panel = view.Dialog.PanelRect;
+                    var panel = view.RectTransform;
 
                     // The header band's right end, pinned to the panel's inner
                     // right edge — which is the keypad column's right edge.
@@ -1041,12 +1037,40 @@ namespace Frogs.Unity.EditModeTests
                     Assert.That(item.raycastTarget, Is.False, "a printed product is not tappable");
                 }
 
-                // The whole column clears the panel's own left padding, which
-                // is the space working-out-grid.md says `help` comes out of.
+                // The whole column clears the turned-over card, whose right
+                // edge is DialogPadding + PileCardLongSide from the panel's.
                 Assert.That(
-                    view.HelpItems.Min(item => LeftEdge(item.rectTransform)) - LeftEdge(view.Dialog.PanelRect),
-                    Is.GreaterThanOrEqualTo(DialogPanel.DialogPadding - 0.001f),
-                    "`help` fits in space that already existed");
+                    view.HelpItems.Min(item => LeftEdge(item.rectTransform)) - LeftEdge(view.RectTransform),
+                    Is.GreaterThanOrEqualTo(CardRightEdge - 0.001f),
+                    "`help` fits beside the card");
+            }
+            finally
+            {
+                Destroy(view);
+            }
+        }
+
+        [Test]
+        public void HelpMe_OnTheWidestCard_PrintsAllSixProductsBesideTheCard_AndTheGridDoesNotMoveAcross()
+        {
+            // turn-panel.md: "Everything fits: the widest card, with `Help me`
+            // pressed and all six products printed, overlaps nothing", and
+            // "the grid does not move across when `Help me` is pressed".
+            var turn = Turn(Pile.Hard, 331, 41);
+            var view = CreateView(turn);
+
+            try
+            {
+                var leftBefore = LeftEdge(view.GridRect);
+
+                PressHelpMe(view);
+
+                Assert.That(view.HelpItems.Count, Is.EqualTo(6));
+                Assert.That(LeftEdge(view.GridRect), Is.EqualTo(leftBefore).Within(0.001f), "the grid stays where it was across");
+                Assert.That(
+                    view.HelpItems.Min(item => LeftEdge(item.rectTransform)) - LeftEdge(view.RectTransform),
+                    Is.GreaterThanOrEqualTo(CardRightEdge - 0.001f),
+                    "every product clears the turned-over card");
             }
             finally
             {
@@ -1359,38 +1383,29 @@ namespace Frogs.Unity.EditModeTests
 
             try
             {
-                var panel = view.Dialog.PanelRect;
+                var panel = view.RectTransform;
 
-                // Full-bleed: the canvas inset by SafeMargin on every side,
-                // which is what the shared Dialog's maxima are.
+                // The turn panel's full-bleed size: the canvas inset by
+                // SafeMargin on every side, which is what the shared Dialog's
+                // maxima are. The grid is laid over all of it (#406).
                 Assert.That(
                     panel.rect.size,
                     Is.EqualTo(new Vector2(DialogPanel.DialogMaxWidth, DialogPanel.DialogMaxHeight)));
 
-                // header — the chip, `Work it out`, and the card readout, one
-                // GridHeaderGap apart, DialogPadding in from the left.
-                Assert.That(view.WhoseChip.State, Is.EqualTo(PlayerChipState.Active));
-                Assert.That(view.PromptText.text, Is.EqualTo("Work it out"));
-                Assert.That(view.PromptText.fontSize, Is.EqualTo((int)WorkingOutGridView.GridPromptSize));
-                Assert.That(view.CardReadoutText.fontSize, Is.EqualTo((int)WorkingOutGridView.GridCardReadoutLabelSize));
-                Assert.That(view.CardReadoutRect.rect.height, Is.EqualTo(WorkingOutGridView.GridCardReadoutHeight).Within(0.001f));
+                // header — the chip and `Work it out` are the turn panel's
+                // now, and the card readout pill is retired: the card is on
+                // screen beside the grid. This view draws neither.
+                Assert.That(view.GetComponentsInChildren<PlayerChip>(true), Is.Empty, "the chip is the panel's");
                 Assert.That(
-                    view.CardReadoutFill.rectTransform.offsetMin,
-                    Is.EqualTo(new Vector2(WorkingOutGridView.GridCardReadoutBorderWidth, WorkingOutGridView.GridCardReadoutBorderWidth)),
-                    "the readout is outlined, not flat");
-
+                    view.GetComponentsInChildren<Text>(true).Where(text => text.text == "Work it out" || text.text.Contains("pile")),
+                    Is.Empty,
+                    "no words of the header's and no readout pill");
                 Assert.That(
-                    LeftEdge(view.WhoseChip.RectTransform) - LeftEdge(panel),
-                    Is.EqualTo(DialogPanel.DialogPadding).Within(0.001f));
-                Assert.That(
-                    TopEdge(panel) - TopEdge(view.WhoseChip.RectTransform),
+                    TopEdge(panel) - TopEdge(view.HeaderRect),
                     Is.EqualTo(WorkingOutGridView.GridHeaderTop).Within(0.001f));
                 Assert.That(
-                    LeftEdge(view.PromptText.rectTransform) - RightEdge(view.WhoseChip.RectTransform),
-                    Is.EqualTo(WorkingOutGridView.GridHeaderGap).Within(0.001f));
-                Assert.That(
-                    LeftEdge(view.CardReadoutRect) - RightEdge(view.PromptText.rectTransform),
-                    Is.EqualTo(WorkingOutGridView.GridHeaderGap).Within(0.001f));
+                    LeftEdge(view.HeaderRect) - LeftEdge(panel),
+                    Is.EqualTo(DialogPanel.DialogPadding).Within(0.001f));
 
                 // The header band the grid is measured against: the top of the
                 // panel down to the bottom of the chip.
@@ -1443,17 +1458,22 @@ namespace Frogs.Unity.EditModeTests
                     LeftEdge(view.CheckItButton.RectTransform),
                     Is.EqualTo(LeftEdge(view.KeypadRect)).Within(0.001f));
 
-                // grid — centred in what is left: inside the padding, right of
-                // nothing, left of the keypad column, below the header band.
-                var regionLeft = LeftEdge(panel) + DialogPanel.DialogPadding;
+                // grid — centred in what is left: from the turned-over card's
+                // right edge to the keypad column, below the header band,
+                // together with GridHelpColumnWidth + GridHelpGap kept on its
+                // left for `help` (turn-panel.md § The horizontal arithmetic).
+                var regionLeft = LeftEdge(panel) + CardRightEdge;
                 var regionRight = RightEdge(panel) - DialogPanel.DialogPadding - WorkingOutGridView.KeypadWidth;
                 var regionTop = TopEdge(panel) - WorkingOutGridView.GridHeaderHeight;
                 var regionBottom = BottomEdge(panel) + DialogPanel.DialogPadding;
+                var kept = WorkingOutGridView.GridHelpColumnWidth + WorkingOutGridView.GridHelpGap;
 
+                Assert.That(regionRight - regionLeft, Is.EqualTo(948f).Within(0.001f), "the grid's space beside the card");
                 Assert.That(
-                    LeftEdge(view.GridRect) - regionLeft,
+                    LeftEdge(view.GridRect) - kept - regionLeft,
                     Is.EqualTo(regionRight - RightEdge(view.GridRect)).Within(0.001f),
-                    "the grid is centred in the space the keypad leaves");
+                    "the grid and its kept `help` column are centred in the space the card and keypad leave");
+                Assert.That(LeftEdge(view.GridRect) - LeftEdge(panel), Is.EqualTo(638f).Within(0.001f), "331 × 41: 948 = 62 + 160 + 664 + 62");
                 Assert.That(
                     regionTop - TopEdge(view.GridRect),
                     Is.EqualTo(BottomEdge(view.GridRect) - regionBottom).Within(0.001f),
@@ -1500,29 +1520,6 @@ namespace Frogs.Unity.EditModeTests
                 Assert.That(
                     view.RowKinds.Count(kind => kind == GridRowKind.CarryStrip),
                     Is.EqualTo(WorkingOutGrid.CarryStripCount));
-
-                // This dialog has no title — the header does that job.
-                Assert.That(view.Dialog.TitleText.text, Is.Empty);
-            }
-            finally
-            {
-                Destroy(view);
-            }
-        }
-
-        [Test]
-        public void Header_NamesTheFrogAndTheCard_AndTakesThePileFromWhatCoreReported()
-        {
-            var turn = Turn(Pile.Easy, FrogColour.Pink);
-            var view = CreateView(turn);
-
-            try
-            {
-                Assert.That(view.WhoseChip.Label.text, Is.EqualTo("Pink"));
-                Assert.That(view.WhoseChip.Swatch.color, Is.EqualTo(FrogColours.For(FrogColour.Pink)));
-                Assert.That(
-                    view.CardReadoutText.text,
-                    Is.EqualTo(turn.Card.Multiplicand + " × " + turn.Card.Multiplier + " · easy pile"));
             }
             finally
             {
@@ -1538,6 +1535,8 @@ namespace Frogs.Unity.EditModeTests
             // issue added to the table for values the mockups draw and the
             // page had never named, plus GridAdditionRowHeight and
             // GridSmallDigitSize, which are Derek's answer to open question 3.
+            // #406 retired the card readout pill's five, took the keys to
+            // layout D's 124 px (keypad 404), and added GridHelpColumnWidth.
             var expected = new Dictionary<string, float>
             {
                 { "GridCellSize", 104f },
@@ -1558,26 +1557,22 @@ namespace Frogs.Unity.EditModeTests
                 { "GridHeaderTop", 44f },
                 { "GridHeaderGap", 32f },
                 { "GridPromptSize", 44f },
-                { "GridCardReadoutHeight", 96f },
-                { "GridCardReadoutPaddingX", 32f },
-                { "GridCardReadoutRadius", 20f },
-                { "GridCardReadoutBorderWidth", 3f },
-                { "GridCardReadoutLabelSize", 40f },
                 { "KeypadTop", 216f },
-                { "KeypadKeySize", 140f },
+                { "KeypadKeySize", 124f },
                 { "KeypadKeyGap", 16f },
                 { "KeypadKeyRadius", 20f },
                 { "KeypadKeyBorderWidth", 3f },
                 { "KeypadKeyLabelSize", 56f },
                 { "KeypadBackspaceLabelSize", 40f },
                 { "KeypadClearLabelSize", 32f },
-                { "KeypadWidth", 452f },
+                { "KeypadWidth", 404f },
                 { "KeypadSubmitGap", 24f },
                 { "CheckButtonHeight", 128f },
                 { "GridHelpButtonHeight", 96f },
                 { "GridHelpButtonWidth", 320f },
                 { "GridHelpItemSize", 32f },
-                { "GridHelpGap", 32f }
+                { "GridHelpGap", 32f },
+                { "GridHelpColumnWidth", 128f }
             };
 
             var constants = typeof(WorkingOutGridView)
@@ -1636,9 +1631,6 @@ namespace Frogs.Unity.EditModeTests
 
             try
             {
-                Assert.That(view.PromptText.font, Is.Not.Null);
-                Assert.That(view.CardReadoutText.font, Is.Not.Null);
-                Assert.That(view.CardReadoutBorder.sprite, Is.Not.Null);
                 Assert.That(view.Keys[0].Border.sprite, Is.Not.Null);
                 Assert.That(view.Keys[0].Label.font, Is.Not.Null);
 
