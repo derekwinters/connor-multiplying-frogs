@@ -1286,6 +1286,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#built-so-far" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built so far
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-the-corners-do" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2469,6 +2480,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#built-so-far" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Built so far
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#what-the-corners-do" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3342,6 +3364,29 @@ choosing each earlier face from the four that are neither the face after it
 nor its opposite, each equally likely. The count is an argument, so <code>Core</code>
 reads no layout constant; when it is left out it is 30, the value
 <code>DieTumbleFaceCount</code> has here. A count below 1 is refused.</p>
+<p><code>Game.RollDie(tumbleFaceCount)</code> is where the view gets them (#405). The panel
+cannot reach the game's <code>Rng</code>, so the one call its <code>Roll</code> makes draws the
+roll, then the card, then the tumble, in that order, from the game's seeded
+<code>Rng</code>, and keeps the faces as <code>Game.DrawnTumble</code> beside <code>DrawnRoll</code> and
+<code>DrawnCard</code>. Drawing the tumble last means the face and the card a seed deals
+are the ones it dealt before the tumble existed. The panel passes
+<code>DieTumbleFaceCount</code> in, so <code>Core</code> still reads no layout constant.</p>
+<h3 id="built-so-far">Built so far<a class="headerlink" href="#built-so-far" title="Link to this section">&para;</a></h3>
+<p>Ready and Rolling are built
+(<a href="https://github.com/derekwinters/connor-multiplying-frogs/issues/405">#405</a>):
+the header, the three face-down pile cards, the die, <code>Roll</code>, the tumble and its
+jiggle, the rest on the rolled face, the glow, the hint and the skip. The move
+into Solving (<a href="#tp-6">TP-6</a>, <a href="#tp-7">TP-7</a>) and Solving itself are
+<a href="https://github.com/derekwinters/connor-multiplying-frogs/issues/406">#406</a>'s.
+<strong>Until #406 lands</strong>, when the die has rested for <code>DieSettleHold</code>, or a tap
+skips, the panel closes and the existing
+<a href="../working-out-grid/">working-out grid</a> opens in its place, still under the
+one <code>Dialog.TurnPanel</code>, so a turn can be played end to end. The card is not
+picked up or turned over yet, and the grid still shows its readout pill.</p>
+<p>A tap counts as a skip only when it both starts and ends on the panel or the
+scrim. The press on the panel's <code>Roll</code> ends in a click that reaches the panel
+behind it, and that click is not a tap anywhere: counting it would skip the
+tumble the moment it began.</p>
 <h3 id="what-the-corners-do">What the corners do<a class="headerlink" href="#what-the-corners-do" title="Link to this section">&para;</a></h3>
 <p>The turned-over card's corner is <code>PileCardRadius</code> × 9/5 = 46.8 px, and the
 undrawn cards underneath it have 26 px corners. Where the front covers a card
