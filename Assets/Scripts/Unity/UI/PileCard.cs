@@ -538,10 +538,10 @@ namespace Frogs.Unity.UI
             ShowFace(_rightPips, _rightFace);
 
             var turn = PadTurnFor(pile);
-            TurnGraphic(_rightPad, turn);
-            TurnGraphic(_rightPadShadow, turn);
-            TurnGraphic(_leftPad, turn + LeftPadHalfTurn);
-            TurnGraphic(_leftPadShadow, turn + LeftPadHalfTurn);
+            RotateGraphic(_rightPad, turn);
+            RotateGraphic(_rightPadShadow, turn);
+            RotateGraphic(_leftPad, turn + LeftPadHalfTurn);
+            RotateGraphic(_leftPadShadow, turn + LeftPadHalfTurn);
 
             _frontNameText.text = NameFor(pile);
         }
@@ -1002,7 +1002,7 @@ namespace Frogs.Unity.UI
             }
         }
 
-        static void TurnGraphic(Graphic graphic, float degrees)
+        static void RotateGraphic(Graphic graphic, float degrees)
         {
             graphic.rectTransform.localEulerAngles = new Vector3(0f, 0f, degrees);
         }
