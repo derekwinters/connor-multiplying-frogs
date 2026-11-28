@@ -93,7 +93,7 @@ namespace Frogs.Unity.EditModeTests
                 // same fraction of the clip as of FrogHopDuration — not the
                 // clip at that many seconds, which would cut a longer hop off
                 // early or run a shorter one past the clip's end.
-                foreach (var share in new[] { 0.1f, FrogPose.TakeOffProgress, FrogPose.InTheAirProgress, FrogPose.LandingProgress, 0.99f })
+                foreach (var share in new[] { 0.1f, FrogPose.TakeOffProgress, FrogPose.InTheAirProgress, FrogPose.BeginsToLandProgress, 0.99f })
                 {
                     var elapsed = share * GameBoardScreenView.FrogHopDuration;
 
@@ -202,7 +202,7 @@ namespace Frogs.Unity.EditModeTests
             {
                 var lane = view.Lanes[0];
 
-                foreach (var progress in new[] { 0.1f, FrogPose.TakeOffProgress, FrogPose.InTheAirProgress, 0.6f, FrogPose.LandingProgress })
+                foreach (var progress in new[] { 0.1f, FrogPose.TakeOffProgress, FrogPose.InTheAirProgress, 0.6f, FrogPose.BeginsToLandProgress })
                 {
                     lane.PlacePiecePartWay(1, 2, progress);
 

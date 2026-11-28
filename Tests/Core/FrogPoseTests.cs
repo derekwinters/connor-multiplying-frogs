@@ -75,11 +75,13 @@ namespace Frogs.Core.Tests
         public void TheHopsMoments_AreTheSpecTablesProgressPoints()
         {
             // game-board.md § The frog through a hop — the progress at which
-            // the approved Hop clip has each key pose (frog_model.py's
-            // HOP_KEYS), in order.
+            // the Hop clip has each key pose (frog_model.py's HOP_KEYS), in
+            // order. One leg motion (#536): the legs go out at take-off, stay
+            // out through the flight, and fold only once the frog begins to
+            // land.
             Assert.That(FrogPose.TakeOffProgress, Is.EqualTo(0.25f));
             Assert.That(FrogPose.InTheAirProgress, Is.EqualTo(0.5f));
-            Assert.That(FrogPose.LandingProgress, Is.EqualTo(0.8f));
+            Assert.That(FrogPose.BeginsToLandProgress, Is.EqualTo(0.8f));
         }
 
         [Test]
