@@ -13,7 +13,7 @@ namespace Frogs.Core
         /// <summary>Sitting on the pad. The pose of every frog that is not hopping.</summary>
         Sit,
 
-        /// <summary>One hop: sit, push off, tuck, reach, sit.</summary>
+        /// <summary>One hop, one leg motion: sit, push off, tuck, sit.</summary>
         Hop
     }
 
@@ -40,16 +40,14 @@ namespace Frogs.Core
     {
         // game-board.md's table, "The frog through a hop" — the progress at
         // which the approved Hop clip holds each of its key poses
-        // (frog_model.py's HOP_KEYS). Sit is at 0 and again at 1.
+        // (frog_model.py's HOP_KEYS). Sit is at 0 and again at 1; the frog
+        // comes down from the tuck straight into it, with no second kick.
 
         /// <summary>The back legs drive out straight behind.</summary>
         public const float TakeOffProgress = 0.25f;
 
-        /// <summary>In the air, everything tucked, at the top of the hop.</summary>
+        /// <summary>In the air, the legs folded back in, at the top of the hop.</summary>
         public const float InTheAirProgress = 0.5f;
-
-        /// <summary>The front legs reach forward and down for the pad.</summary>
-        public const float LandingProgress = 0.8f;
 
         /// <summary>Sitting — the first frame of the Sit clip.</summary>
         public static readonly FrogPose Rest = new FrogPose(FrogClip.Sit, 0f);

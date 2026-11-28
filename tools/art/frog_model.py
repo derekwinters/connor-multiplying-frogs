@@ -31,9 +31,9 @@ and shading only ever darkens it (game-board.md, the frog-colour invariants).
 The rig is an armature (root, spine, and hip/knee/ankle -- thigh, shin, foot
 -- for each leg) bound with automatic weights. The bind pose holds the legs
 open so the knees can fold without the mesh fusing; the sitting frog is the
-"Sit" clip, and the "Hop" clip runs sit -> push -> tuck -> reach -> sit over
-0.4 s as authored, with its key poses at the progress points of
-game-board.md's "The legs through a hop" table. The board samples it by
+"Sit" clip, and the "Hop" clip runs sit -> push -> tuck -> sit -- one leg motion --
+over 0.4 s as authored, with its key poses at the progress points of
+game-board.md's "The frog through a hop" table. The board samples it by
 progress and stretches it over FrogHopDuration, so the two need not match.
 """
 
@@ -492,21 +492,18 @@ POSES = {
         back=((0.22, 0.88, -0.42), (0.10, 0.92, -0.38), (0.05, 0.80, -0.60)),
         front=((0.30, 0.60, -0.75), (0.15, -0.25, -0.95), (0.20, -0.40, -0.90)),
     ),
-    # In the air (0.5): everything tucked.
+    # In the air (0.5): everything tucked; the frog comes down like this.
     "tuck": dict(
         lift=0.42, pitch=5.0,
         back=((0.50, -0.75, -0.30), (-0.10, 0.98, -0.10), (0.30, -0.95, 0.0)),
         front=((0.30, 0.30, -0.90), (0.20, -0.55, -0.80), (0.20, -0.95, -0.25)),
     ),
-    # Landing (0.8): front legs reach forward and down for the pad.
-    "reach": dict(
-        lift=None, pitch=-14.0,
-        back=((0.30, 0.92, -0.22), (0.10, 0.97, 0.05), (0.10, 0.85, 0.35)),
-        front=((0.25, -0.55, -0.80), (0.10, -0.35, -0.93), (0.20, -0.95, -0.15)),
-    ),
 }
 
-HOP_KEYS = [(0.0, "sit"), (0.25, "push"), (0.5, "tuck"), (0.8, "reach"), (1.0, "sit")]
+# One leg motion per hop (#536): the back legs drive out once, at take-off,
+# fold back in the air, and the frog comes down folded into the sit pose.
+# Nothing kicks out again on the way down.
+HOP_KEYS = [(0.0, "sit"), (0.25, "push"), (0.5, "tuck"), (1.0, "sit")]
 
 
 def apply_pose(rig, pose, base_lift):
@@ -761,7 +758,7 @@ def render_previews(rig, low, out_dir, sit, hop, samples=48):
     camera((3.6, 0.05, 0.55), (0.0, 0.10, 0.30), lens=55)
     render_to(os.path.join(out_dir, "frog_side.png"))
 
-    # The hop: five frames, sit -> push -> tuck -> reach -> sit, side-on.
+    # The hop: one frame per key, sit -> push -> tuck -> sit, side-on.
     rig.animation_data.action = hop
     sc.render.resolution_x, sc.render.resolution_y = 640, 640
     camera((4.2, 0.15, 0.95), (0.0, 0.15, 0.42), lens=50)
