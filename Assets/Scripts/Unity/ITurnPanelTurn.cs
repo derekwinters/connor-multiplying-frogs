@@ -4,10 +4,11 @@ using Frogs.Core;
 namespace Frogs.Unity
 {
     /// <summary>
-    /// What the [turn panel](docs/specs/ui/turn-panel.md) needs from a turn
-    /// in its Ready and Rolling phases: whose turn it is, a way to ask Core to
-    /// roll, and — only once Core has rolled — what it rolled and the faces
-    /// the die shows on the way there.
+    /// What the [turn panel](docs/specs/ui/turn-panel.md) needs from a turn:
+    /// whose turn it is, a way to ask Core to roll, and — only once Core has
+    /// rolled — what it rolled and the faces the die shows on the way there,
+    /// and then a way to begin answering, which hands back the turn the
+    /// working-out grid works on.
     ///
     /// **The panel's `Roll` asks; Core decides.** <see cref="Roll"/> is the
     /// one call that changes anything, and it changes it in Core
@@ -49,5 +50,14 @@ namespace Frogs.Unity
 
         /// <summary>The faces the die shows, in order, the last being <see cref="Face"/>. Only after <see cref="Roll"/>.</summary>
         IReadOnlyList<int> TumbleFaces { get; }
+
+        /// <summary>
+        /// Moves the turn on to answering in Core, as the panel moves to
+        /// Solving, and returns the turn the grid works and submits through.
+        /// Its <see cref="IWorkingOutTurn.Card"/> is the card drawn by
+        /// <see cref="Roll"/>, which the panel turns over. Only after
+        /// <see cref="Roll"/>, and once per turn.
+        /// </summary>
+        IWorkingOutTurn BeginAnswering();
     }
 }

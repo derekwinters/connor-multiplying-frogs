@@ -233,17 +233,24 @@ namespace Frogs.Unity.EditModeTests
                 Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel));
                 Assert.That(game.Phase, Is.EqualTo(TurnPhase.RolledAndCardDrawn));
 
-                // The tumble runs out -> the working-out grid, on that same card.
+                // The tumble runs out -> the card is turned over and the
+                // working-out grid comes in beside it, on that same card.
                 var card = game.DrawnCard;
                 root.TurnPanel.Advance(LongEnough);
 
                 Assert.That(root.TurnPanel.DieFace, Is.EqualTo(game.DrawnRoll.Face), "the die settled on the rolled face");
                 Assert.That(root.TurnPanel.Phase, Is.EqualTo(TurnPanelPhase.Solving));
+                Assert.That(root.TurnPanel.IsSettled, Is.True);
                 Assert.That(root.Router.CurrentDialog, Is.EqualTo(Dialog.TurnPanel), "one dialog for the whole turn");
                 Assert.That(game.Phase, Is.EqualTo(TurnPhase.Answering));
+                Assert.That(root.TurnPanel.DrawnCard.Pile, Is.EqualTo(game.DrawnRoll.Pile), "the drawn pile's card is turned over");
                 Assert.That(
-                    root.WorkingOutGrid.CardReadoutText.text, Does.Contain(card.Multiplicand.ToString()),
-                    "the grid opened on the card Core drew");
+                    root.TurnPanel.DrawnCard.MultiplicandText.text, Is.EqualTo(card.Multiplicand.ToString()),
+                    "showing the card Core drew");
+                Assert.That(
+                    root.WorkingOutGrid.RowKinds.Count, Is.EqualTo(WorkingOutGrid.For(card, WorkingOutGrid.GridAdditionRowsAtStart).Rows.Count),
+                    "and the grid is dealt that card");
+                Assert.That(root.WorkingOutGrid.transform.IsChildOf(root.TurnPanel.transform), Is.True, "the grid is the panel's Solving phase");
 
                 // Check it -> the answer result, with Core's own verdict.
                 TypeAnswer(root.WorkingOutGrid, card.Product);
@@ -266,16 +273,15 @@ namespace Frogs.Unity.EditModeTests
                     root.Board.TurnBannerText.text, Does.Contain(FrogColour.Blue.ToString()),
                     "the board redrew for whoever is next");
 
-                // The next turn opens on the turn panel, not on last turn's
-                // grid: the two share the one Dialog.TurnPanel root, and the
-                // grid drawn after the panel would otherwise cover it.
+                // The next turn opens on the turn panel in Ready, not on last
+                // turn's grid or last turn's turned-over card.
                 Tap(root.Board.RollButton);
 
                 Assert.That(root.TurnPanel.Dialog.IsOpen, Is.True);
                 Assert.That(root.TurnPanel.Phase, Is.EqualTo(TurnPanelPhase.Ready));
-                Assert.That(root.WorkingOutGrid.Dialog.IsOpen, Is.False, "last turn's grid is not left over the panel");
-                Assert.That(root.WorkingOutGrid.Dialog.CanvasGroup.alpha, Is.EqualTo(0f), "nor drawn");
-                Assert.That(root.WorkingOutGrid.Dialog.CanvasGroup.blocksRaycasts, Is.False, "nor in the way of a tap");
+                Assert.That(root.TurnPanel.PileCards.All(pile => pile.IsFaceDown), Is.True, "every card face down again");
+                Assert.That(root.TurnPanel.WorkingOutGridFade.alpha, Is.EqualTo(0f), "last turn's grid is not drawn");
+                Assert.That(root.TurnPanel.WorkingOutGridFade.blocksRaycasts, Is.False, "nor in the way of a tap");
             }
             finally
             {

@@ -111,7 +111,7 @@ gives the water, the log gives the warm accent.
 | Leaf pressed | `LeafPressed` | `#257716` | A primary button's fill while pressed |
 | Lime | `Lime` | `#87BD01` | Highlights: the Settings name-tab, and the working-out grid's focused cell. The splash's "FROGS" lime `#8EC701`, darkened 5 % |
 | Active fill | `ActiveFill` | `#F2FADF` | The chip, or the standings row, that is the one that matters right now |
-| Lily wash | `LilyWash` | `#EEF8DC` | The card readout pill and the answer row's cells on the working-out grid |
+| Lily wash | `LilyWash` | `#EEF8DC` | The answer row's cells on the working-out grid (and, until #406 removed it, the card readout pill) |
 | Sun rays | `SunRays` | `#E6F5C2` | The winner's rays — the one place it appears |
 | Pond | `PondWater` | `#9FD8F2` | Unchanged — the board's water, [game board](game-board.md#colours). Now also under game over. |
 | Deep pond | `DeepPond` | `#092E4A` | The scrim, at `DialogScrimOpacity` |
