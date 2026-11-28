@@ -591,7 +591,7 @@ namespace Frogs.Unity.EditModeTests
             Assert.That(turn.Face, Is.EqualTo(game.DrawnRoll.Face));
             Assert.That(turn.Pile, Is.EqualTo(game.DrawnRoll.Pile), "the pile Core reported");
             Assert.That(turn.TumbleFaces, Is.EqualTo(game.DrawnTumble));
-            Assert.That(turn.TumbleFaces, Has.Count.EqualTo(7));
+            Assert.That(turn.TumbleFaces.Count, Is.EqualTo(7), "the count the panel asked for");
             Assert.That(turn.TumbleFaces.Last(), Is.EqualTo(turn.Face));
         }
 
