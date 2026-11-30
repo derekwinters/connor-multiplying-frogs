@@ -558,11 +558,13 @@ the panel and laid over the whole of it, so it measures its regions from the
 panel's edges exactly as this page does. The card readout pill is gone from
 the code as well as from this page.
 
-**The flip is drawn without perspective.** The app's canvas is an overlay
-canvas, which draws everything flat, so the turn about the card's vertical
-axis is drawn as its width going to nothing and coming back.
-`PileCardFlipPerspective` is not built. Whether it should be is
-[#542](https://github.com/derekwinters/connor-multiplying-frogs/issues/542).
+**The flip is drawn in perspective (#542).** The app's canvas is an overlay
+canvas, which draws everything flat, so the perspective is put into the
+card's mesh: mid-flip the card and everything on it is one trapezoid, the near
+edge taller and the far edge shorter, seen from `PileCardFlipPerspective`
+(2400 px). The glow goes round the card in the same perspective. How, and the
+rules it keeps, are on the
+[pile card](shared-components.md#the-motion).
 
 A tap counts as a skip only when it both starts and ends on the panel or the
 scrim. The press on the panel's `Roll` ends in a click that reaches the panel
