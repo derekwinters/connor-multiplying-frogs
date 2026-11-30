@@ -15,6 +15,7 @@ using Frogs.Unity.Views;
 // always means the shared component's.
 using Button = Frogs.Unity.UI.Button;
 using DialogPanel = Frogs.Unity.UI.DialogPanel;
+using CardFlipEffect = Frogs.Unity.UI.CardFlipEffect;
 using PileCard = Frogs.Unity.UI.PileCard;
 using PlayerChipState = Frogs.Unity.UI.PlayerChipState;
 
@@ -822,6 +823,7 @@ namespace Frogs.Unity.EditModeTests
                 { "PileCardRevealDuration", 0.7f },
                 { "PileCardRevealFlip", 180f },
                 { "PileCardRevealTurn", 90f },
+                { "PileCardFlipPerspective", 2400f },
                 { "PileCardShortSide", 200f },
                 { "PileCardLongSide", 360f },
                 { "PileCardGap", 24f },
@@ -961,6 +963,125 @@ namespace Frogs.Unity.EditModeTests
                 view.Advance(PileCard.PileCardRevealDuration / 2f);
                 Assert.That(hard.IsFaceDown, Is.False, "and it lands front up");
                 Assert.That(hard.Scale, Is.EqualTo(PileCard.PileCardRevealScale).Within(0.001f));
+            }
+            finally
+            {
+                Destroy(view);
+            }
+        }
+
+        // --- Solving: the flip in perspective (#542) ----------------------------
+
+        [TestCase(0.2f)]
+        [TestCase(0.5f)]
+        [TestCase(0.8f)]
+        public void MidFlip_EveryPieceOfTheCard_TurnsInTheOnePerspective_AndNoneStaysFlat(float timeFraction)
+        {
+            var view = CreateView(new StubTurn());
+
+            try
+            {
+                Tap(view.RollButton);
+                view.Advance(SolvingStart() + PileCard.PileCardLiftDuration + PileCard.PileCardLiftHold
+                    + (timeFraction * PileCard.PileCardRevealDuration));
+
+                var card = view.DrawnCard;
+                Assert.That(card.Flip, Is.GreaterThan(0f).And.LessThan(PileCard.PileCardRevealFlip), "part way over");
+
+                // The flip is drawn by the perspective, not by squashing the
+                // body flat: the body grows the same both ways.
+                Assert.That(card.BodyRect.localScale.x, Is.EqualTo(card.Scale).Within(0.0001f), "not squashed across");
+                Assert.That(card.BodyRect.localScale.y, Is.EqualTo(card.Scale).Within(0.0001f));
+
+                // Every graphic on the card, the water, the pads, the dice,
+                // the log and the text, back and front, shown or not, turns
+                // with the body in the same perspective at the same angle.
+                // The front is the card's other side: half a turn on.
+                var graphics = card.BodyRect.GetComponentsInChildren<Graphic>(true);
+                Assert.That(graphics, Is.Not.Empty);
+
+                foreach (var graphic in graphics)
+                {
+                    var effect = graphic.GetComponent<CardFlipEffect>();
+                    var onFront = graphic.transform.IsChildOf(card.FrontRect);
+                    var expected = onFront ? card.Flip - PileCard.PileCardRevealFlip : card.Flip;
+
+                    Assert.That(effect, Is.Not.Null, graphic.name + " is drawn in perspective");
+                    Assert.That(effect.Frame, Is.SameAs(card.BodyRect), graphic.name + " turns about the card's own axis");
+                    Assert.That(effect.Perspective, Is.EqualTo(PileCard.PileCardFlipPerspective), graphic.name + ": PileCardFlipPerspective");
+                    Assert.That(effect.FlipDegrees, Is.EqualTo(expected).Within(0.0001f), graphic.name + " is at the card's angle, not lagging");
+
+                    var modifiers = graphic.GetComponents<IMeshModifier>();
+                    Assert.That(modifiers.Last(), Is.SameAs(effect), graphic.name + ": the perspective is the last thing done to the mesh, so outlines turn too");
+                }
+
+                // The shadow and the glow go with it, about their own centres.
+                var shadow = card.Shadow.GetComponent<CardFlipEffect>();
+                Assert.That(shadow, Is.Not.Null, "the shadow is drawn in perspective");
+                Assert.That(shadow.Frame, Is.SameAs(card.Shadow.rectTransform));
+                Assert.That(shadow.FlipDegrees, Is.EqualTo(card.Flip).Within(0.0001f));
+
+                var glow = view.GlowRect.GetComponent<CardFlipEffect>();
+                Assert.That(glow, Is.Not.Null, "the glow is drawn in perspective");
+                Assert.That(glow.Frame, Is.SameAs(view.GlowRect));
+                Assert.That(glow.FlipDegrees, Is.EqualTo(card.Flip).Within(0.0001f));
+                Assert.That(view.GlowRect.localScale.x, Is.EqualTo(card.Scale).Within(0.0001f), "the glow is not squashed either");
+            }
+            finally
+            {
+                Destroy(view);
+            }
+        }
+
+        [Test]
+        public void FaceDown_AndTurnedOver_TheCardIsDrawnFlat_AsItWasBefore()
+        {
+            var view = CreateView(new StubTurn());
+
+            try
+            {
+                foreach (var card in view.PileCards)
+                {
+                    foreach (var effect in card.BodyRect.GetComponentsInChildren<CardFlipEffect>(true)
+                        .Where(effect => !effect.transform.IsChildOf(card.FrontRect)))
+                    {
+                        Assert.That(effect.FlipDegrees, Is.EqualTo(0f), card.Pile + ": " + effect.name + " lies flat face down");
+                    }
+                }
+
+                Tap(view.RollButton);
+                view.Advance(LongEnough);
+
+                var drawn = view.DrawnCard;
+                Assert.That(drawn.Flip, Is.EqualTo(PileCard.PileCardRevealFlip).Within(0.0001f));
+
+                foreach (var effect in drawn.FrontRect.GetComponentsInChildren<CardFlipEffect>(true))
+                {
+                    Assert.That(effect.FlipDegrees, Is.EqualTo(0f).Within(0.0001f), effect.name + ": the front lies flat once it is up");
+                }
+            }
+            finally
+            {
+                Destroy(view);
+            }
+        }
+
+        [Test]
+        public void TheNextTurn_StartsWithTheGlowUnflipped()
+        {
+            var view = CreateView(new StubTurn());
+
+            try
+            {
+                Tap(view.RollButton);
+                view.Advance(SolvingStart() + PileCard.PileCardLiftDuration + PileCard.PileCardLiftHold
+                    + (PileCard.PileCardRevealDuration / 4f));
+                Assert.That(view.GlowRect.GetComponent<CardFlipEffect>().FlipDegrees, Is.GreaterThan(0f), "the fixture: the glow is part way over");
+
+                view.Advance(LongEnough);
+                view.Initialize(new StubTurn());
+
+                Assert.That(view.GlowRect.GetComponent<CardFlipEffect>().FlipDegrees, Is.EqualTo(0f), "laid back down with the piles");
             }
             finally
             {

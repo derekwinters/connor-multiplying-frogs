@@ -10,6 +10,7 @@ using UnityEngine.UI;
 // shared component's.
 using Button = Frogs.Unity.UI.Button;
 using ButtonKind = Frogs.Unity.UI.ButtonKind;
+using CardFlipEffect = Frogs.Unity.UI.CardFlipEffect;
 using DialogPanel = Frogs.Unity.UI.DialogPanel;
 using DieFacePips = Frogs.Unity.UI.DieFacePips;
 using FrogColours = Frogs.Unity.UI.FrogColours;
@@ -150,6 +151,7 @@ namespace Frogs.Unity.Views
         RectTransform _pilesRect;
         readonly List<PileCard> _pileCards = new List<PileCard>();
         Image _glow;
+        CardFlipEffect _glowFlip;
         CanvasGroup _glowFade;
 
         RectTransform _dieRect;
@@ -727,6 +729,7 @@ namespace Frogs.Unity.Views
             _glow.rectTransform.SetAsFirstSibling();
             _glow.rectTransform.localRotation = Quaternion.identity;
             _glow.rectTransform.localScale = Vector3.one;
+            _glowFlip.SetFlip(0f);
 
             for (var index = 0; index < _pileCards.Count; index++)
             {
@@ -764,6 +767,11 @@ namespace Frogs.Unity.Views
             _glow.rectTransform.SetParent(_pilesRect, worldPositionStays: false);
 
             _glowFade = glowGO.GetComponent<CanvasGroup>();
+
+            // It flips with the card, in the card's perspective, about its own
+            // centre, which is the card's.
+            _glowFlip = glowGO.AddComponent<CardFlipEffect>();
+            _glowFlip.Configure(_glow.rectTransform, PileCard.PileCardFlipPerspective);
 
             PlaceGlowRound(0);
         }
@@ -1008,7 +1016,7 @@ namespace Frogs.Unity.Views
             }
 
             _glowFade.alpha = 1f - Mathf.Clamp01((time - turnOverStart - PileGlowOffDelay) / PileGlowFade);
-            FollowCard(_glow.rectTransform);
+            FollowGlow();
 
             if (time < phaseRevealStart)
             {
@@ -1054,14 +1062,17 @@ namespace Frogs.Unity.Views
             return new Vector2(0f, -PileTop(PileCount / 2));
         }
 
-        // The glow goes with the card: centred on it, grown and turned as it is.
-        void FollowCard(RectTransform follower)
+        // The glow goes with the card: centred on it, grown, turned and
+        // flipped as it is.
+        void FollowGlow()
         {
             var card = _drawnCard.RectTransform;
+            var follower = _glow.rectTransform;
             follower.anchoredPosition = card.anchoredPosition
                 + new Vector2(PileCard.PileCardLongSide / 2f, -PileCard.PileCardShortSide / 2f);
             follower.localRotation = _drawnCard.BodyRect.localRotation;
             follower.localScale = _drawnCard.BodyRect.localScale;
+            _glowFlip.SetFlip(_drawnCard.Flip);
         }
 
         // From the move into Solving to settled: pick-up, hold, turn-over and

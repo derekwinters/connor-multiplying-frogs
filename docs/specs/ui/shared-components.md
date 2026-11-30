@@ -795,7 +795,8 @@ Each is one behaviour, numbered so a build issue and its test can name it.
   `ShadowPileCardLifted`. It rests there for `PileCardLiftHold`.
 - **PC-7 — Then turned over.** <a id="pc-7"></a> Over
   `PileCardRevealDuration`, with `PileCardRevealEasing`, as **one** motion, the
-  card flips over about its own vertical axis, turns a quarter turn clockwise,
+  card flips over about its own vertical axis, in perspective
+  (`PileCardFlipPerspective`, [the motion](#the-motion)), turns a quarter turn clockwise,
   grows from `PileCardLiftScale` to `L / S`, and moves so its centre lands on the
   centre of the three piles' footprint. It ends there, front up, covering the
   footprint exactly.
@@ -942,15 +943,45 @@ front). Every problem fits: no pile deals anything wider than three digits over
 | Its easing | `PileCardRevealEasing` | `cubic-bezier(0.3, 0.7, 0.25, 1)` — quick away, slow to land, no overshoot |
 | The flip | `PileCardRevealFlip` | 180° about the card's own vertical axis |
 | The quarter turn | `PileCardRevealTurn` | 90° clockwise, in the screen's plane |
-| Perspective for the flip | `PileCardFlipPerspective` | 2400 px from the canvas. **Not built**: see below |
+| Perspective for the flip | `PileCardFlipPerspective` | 2400 px from the canvas |
 
-**The built flip has no perspective (#406).** The app draws on an overlay
-canvas, which has no camera and draws everything flat. On it, a turn about
-the card's own vertical axis is the card's width going to nothing and coming
-back, with both edges the same height, so that is how the card flips. Every
-other row in this table is built as written. Whether the flip should have its
-perspective, and how, is
-[#542](https://github.com/derekwinters/connor-multiplying-frogs/issues/542).
+**The flip is drawn in perspective (#542).** The card is seen from
+`PileCardFlipPerspective` in front of the canvas, the vanishing point on the
+card's centre, the way the prototype drew it in a browser (CSS `perspective`
+on the card's container, `rotateY` on the card). Part way over, the card is a
+**trapezoid**: the edge coming towards you is taller than the card and the
+edge going away is shorter, by `d / (d − z)` where `z` is how far towards you
+that edge has come. Half way over it is edge-on. Flat at the start and at the
+end, so face down and turned over it is drawn exactly as the tables above say.
+The flip angle is positive the way CSS's `rotateY` is: the card's right edge
+goes away from you first.
+
+Everything on the card turns with it, as one trapezoid: the water, the pads,
+the dice, the log, the name, and on the front the problem, the rule and the
+small log. So do the card's shadow and the turn panel's glow, each about its
+own centre. Nothing on the card is drawn flat, or a moment behind, while the
+rest of it turns.
+
+**How it is drawn.** The app draws on an overlay canvas, which has no camera
+and draws everything flat, so the perspective is put into the card's mesh:
+`CardFlipPerspective` in `Core` works out where each point of the card is
+drawn for the flip angle and the distance, and a mesh effect on every graphic
+of the card moves its vertices there, all about the card's own vertical axis
+at the one angle. Each triangle is cut into pieces before it is moved, so a
+texture, the water above all, bends with the card instead of folding along a
+diagonal. This is the second of the options in
+[#542](https://github.com/derekwinters/connor-multiplying-frogs/issues/542),
+chosen by Derek; the panel is still drawn on the one overlay canvas, sorted
+as before.
+
+The pick-up, the quarter turn, the growth, the timings and the easings are
+unchanged from #406: only how the flip is drawn has changed.
+
+**Invariant:** while the card flips, every graphic on it is drawn in the same
+perspective, about the same axis, at the same angle. A piece that turns flat,
+or lags, is a card coming apart.
+**Invariant:** at 0° and at 180° the flip draws the card exactly where it lies.
+The perspective only ever shows while the card is part way over.
 
 #### The proportions are derived, not chosen
 

@@ -36,9 +36,12 @@ namespace Frogs.Unity.UI
     /// The card's own rect never turns or grows. Its <see cref="BodyRect"/>
     /// does, about the card's centre, with the shadow beside it turned and
     /// grown the same way and dropped straight down on screen. The flip is
-    /// drawn as the card's width going to nothing and coming back, which is
-    /// what a turn about its own vertical axis looks like with no perspective
-    /// (the canvas this is drawn on has none).
+    /// drawn in perspective, seen from <see cref="PileCardFlipPerspective"/>
+    /// in front of the canvas (#542): the canvas draws flat, so every graphic
+    /// on the card carries a <see cref="CardFlipEffect"/> that moves its mesh
+    /// to where the flip puts it, all about the body's own vertical axis at
+    /// the one angle. Mid-flip the whole card, and everything on it, is one
+    /// trapezoid: the edge coming towards you taller, the far edge shorter.
     ///
     /// **Every number is in card units, measured from the card's outer
     /// edge, outline included**, the way the spec measures them.
@@ -101,6 +104,7 @@ namespace Frogs.Unity.UI
         public const float PileCardRevealDuration = 0.7f;
         public const float PileCardRevealFlip = 180f;
         public const float PileCardRevealTurn = 90f;
+        public const float PileCardFlipPerspective = 2400f;
 
         /// <summary>`PileCardLiftEasing`: `cubic-bezier(0.34, 1.4, 0.64, 1)`, a small overshoot, as if picked up.</summary>
         public static readonly CubicBezierEasing PileCardLiftEasing = new CubicBezierEasing(0.34f, 1.4f, 0.64f, 1f);
@@ -213,6 +217,9 @@ namespace Frogs.Unity.UI
         RectTransform _logRect;
         RectTransform _logEndRect;
         Text _nameText;
+        readonly List<CardFlipEffect> _backFlips = new List<CardFlipEffect>();
+        readonly List<CardFlipEffect> _frontFlips = new List<CardFlipEffect>();
+        CardFlipEffect _shadowFlip;
 
         bool _initialized;
         Pile _pile;
@@ -345,6 +352,16 @@ namespace Frogs.Unity.UI
             {
                 EnsureInitialized();
                 return _scale;
+            }
+        }
+
+        /// <summary>How far over the card has flipped about its own vertical axis, in degrees: 0 face down, <see cref="PileCardRevealFlip"/> turned over.</summary>
+        public float Flip
+        {
+            get
+            {
+                EnsureInitialized();
+                return _flip;
             }
         }
 
@@ -630,21 +647,33 @@ namespace Frogs.Unity.UI
         }
 
         // Draws the card at one moment of its motion. The body and its shadow
-        // turn and grow together about the card's centre; the flip narrows
-        // them along the card's own long side, which is its width face down.
-        // The shadow drops straight down on screen whatever the turn, and
-        // there is none once the front is up: the turned-over card lies flat.
+        // turn and grow together about the card's centre, and flip about the
+        // body's own vertical axis, the card's short side face down, in
+        // perspective. The front is the card's other side, so it is half a
+        // turn on from the back: flat once the card is over. The shadow drops
+        // straight down on screen whatever the turn, and there is none once
+        // the front is up: the turned-over card lies flat.
         void Pose(float scale, float flip, float turn, float shadowDepth, float shadowOpacity)
         {
             _scale = scale;
             _flip = flip;
             _turn = turn;
 
-            var across = scale * Mathf.Abs(Mathf.Cos(flip * Mathf.Deg2Rad));
-
             // Unity's Z is anticlockwise-positive, so clockwise is negative.
             var rotation = Quaternion.Euler(0f, 0f, -turn);
-            var size = new Vector3(across, scale, 1f);
+            var size = new Vector3(scale, scale, 1f);
+
+            foreach (var effect in _backFlips)
+            {
+                effect.SetFlip(flip);
+            }
+
+            foreach (var effect in _frontFlips)
+            {
+                effect.SetFlip(flip - PileCardRevealFlip);
+            }
+
+            _shadowFlip.SetFlip(flip);
 
             _body.localRotation = rotation;
             _body.localScale = size;
@@ -672,8 +701,34 @@ namespace Frogs.Unity.UI
             _initialized = true;
 
             BuildHierarchy();
+            AddFlipEffects();
             SetPile(Pile.Easy);
             LieFaceDown();
+        }
+
+        // Every graphic on the card is drawn in the flip's perspective about
+        // the body's axis, added last so any outline is turned with what it
+        // outlines. The shadow is the body's twin beside it, so it flips about
+        // its own centre.
+        void AddFlipEffects()
+        {
+            foreach (var graphic in _body.GetComponentsInChildren<Graphic>(true))
+            {
+                var effect = graphic.gameObject.AddComponent<CardFlipEffect>();
+                effect.Configure(_body, PileCardFlipPerspective);
+
+                if (graphic.transform.IsChildOf(_front))
+                {
+                    _frontFlips.Add(effect);
+                }
+                else
+                {
+                    _backFlips.Add(effect);
+                }
+            }
+
+            _shadowFlip = _shadow.gameObject.AddComponent<CardFlipEffect>();
+            _shadowFlip.Configure(_shadow.rectTransform, PileCardFlipPerspective);
         }
 
         void BuildHierarchy()
