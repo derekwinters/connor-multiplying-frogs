@@ -14,7 +14,7 @@
 
   Drawn in the Pond style — docs/specs/ui/style-guide.md. The frog, the lily pads, the water,
   the log bark and Fredoka are committed under ../images/ and loaded by relative path, so the
-  file opens with no network. Nunito is not committed yet; the hint falls back to system sans.
+  file opens with no network. Nunito is not committed yet; body text falls back to system sans.
 
   Static HTML and CSS, generated once and committed; there is no script on this page.
 -->
@@ -57,7 +57,6 @@
   .btn.p{background:var(--leaf);color:var(--white);box-shadow:0 10px 0 var(--leaflip),0 10px 0 5px var(--ink)}
   .btn.s{background:transparent;color:var(--ink);box-shadow:0 6px 0 rgba(26,38,20,.25)}
   .btn.off{opacity:.40;box-shadow:none}                                          /* ButtonDisabledOpacity */
-  .skip{font:800 28px var(--body);color:var(--reed);white-space:nowrap}          /* TurnPanelSkipHintSize */
   /* The die — DieFaceSize, DieBorderWidth, DieCornerRadius, ShadowDie; pips DiePipDiameter on a
      three-by-three grid DiePipInset in from the inside of the outline */
   .bigdie{position:absolute;width:260px;height:260px;background:var(--white);border:7px solid var(--ink);

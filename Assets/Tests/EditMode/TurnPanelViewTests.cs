@@ -76,7 +76,6 @@ namespace Frogs.Unity.EditModeTests
                 Assert.That(view.WhoseChip.State, Is.EqualTo(PlayerChipState.Active));
                 Assert.That(view.WhoseChip.Name, Is.EqualTo(PlayerName.DefaultFor(FrogColour.Green)));
 
-                Assert.That(view.SkipHintFade.alpha, Is.EqualTo(0f), "the hint only shows while the animation runs");
                 Assert.That(view.GlowFade.alpha, Is.EqualTo(0f));
 
                 Assert.That(turn.RollCount, Is.Zero, "opening the panel rolls nothing (TP-1)");
@@ -235,11 +234,40 @@ namespace Frogs.Unity.EditModeTests
 
             try
             {
-                TapCatcher(view.PanelSkipCatcher);
-                TapCatcher(view.ScrimSkipCatcher);
+                TapAnywhere(view.Dialog.PanelRect.gameObject);
+                TapAnywhere(view.Dialog.Scrim.gameObject);
 
                 Assert.That(view.Phase, Is.EqualTo(TurnPanelPhase.Ready), "only Roll rolls");
                 Assert.That(turn.RollCount, Is.Zero);
+            }
+            finally
+            {
+                Destroy(view);
+            }
+        }
+
+        [Test]
+        public void NothingOnThePanel_OffersOrListensForASkip()
+        {
+            // TP-8 (#548): there is no skip. No words offer one, and neither
+            // the panel nor the scrim behind it listens for a tap.
+            var view = CreateView(new StubTurn());
+
+            try
+            {
+                foreach (var text in view.GetComponentsInChildren<Text>(includeInactive: true))
+                {
+                    Assert.That(
+                        text.text.IndexOf("skip", StringComparison.OrdinalIgnoreCase),
+                        Is.LessThan(0),
+                        $"{text.name} says \"{text.text}\"");
+                }
+
+                foreach (var surface in new[] { view.Dialog.PanelRect.gameObject, view.Dialog.Scrim.gameObject })
+                {
+                    Assert.That(surface.GetComponents<IPointerDownHandler>(), Is.Empty, $"{surface.name} takes no press");
+                    Assert.That(surface.GetComponents<IPointerClickHandler>(), Is.Empty, $"{surface.name} takes no click");
+                }
             }
             finally
             {
@@ -277,20 +305,25 @@ namespace Frogs.Unity.EditModeTests
         }
 
         [Test]
-        public void TheClickThatPressedRoll_DoesNotAlsoSkipTheTumble()
+        public void APressInReady_ThenRoll_PlaysTheTumbleFromItsFirstFace()
         {
-            // The shared Button handles press and release, not click, so the
-            // click from the same press bubbles up to the panel behind it.
-            // That click began on Roll, not on the panel, so it is not a tap
-            // anywhere and must not skip the tumble the press just started.
+            // Derek's bug (#548): a tap on the screen before Roll made the
+            // animation misbehave once Roll was pressed. A press on the panel
+            // that is never finished — a finger that slides off — and then
+            // the click from Roll's own press bubbling up to the panel behind
+            // it: neither may move the panel on.
             var view = CreateView(new StubTurn());
 
             try
             {
+                ExecuteEvents.Execute(view.Dialog.PanelRect.gameObject, new PointerEventData(null), ExecuteEvents.pointerDownHandler);
+
                 Tap(view.RollButton);
-                view.PanelSkipCatcher.OnPointerClick(new PointerEventData(null));
+                ExecuteEvents.Execute(view.Dialog.PanelRect.gameObject, new PointerEventData(null), ExecuteEvents.pointerClickHandler);
 
                 Assert.That(view.Phase, Is.EqualTo(TurnPanelPhase.Rolling));
+                Assert.That(view.IsSettled, Is.False);
+                Assert.That(view.DieFace, Is.EqualTo(Tumble[0]), "the tumble starts at its first face");
             }
             finally
             {
@@ -299,7 +332,7 @@ namespace Frogs.Unity.EditModeTests
         }
 
         [Test]
-        public void Roll_FadesOutOverItsDuration_AndTheHintFadesIn()
+        public void Roll_FadesOutOverItsDuration()
         {
             var view = CreateView(new StubTurn());
 
@@ -309,13 +342,10 @@ namespace Frogs.Unity.EditModeTests
 
                 view.Advance(TurnPanelView.TurnPanelRollFadeDuration / 2f);
                 Assert.That(view.RollFade.alpha, Is.EqualTo(0.5f).Within(0.01f), "halfway through TurnPanelRollFadeDuration");
-                Assert.That(view.SkipHintFade.alpha, Is.EqualTo(0.5f).Within(0.01f), "halfway through TurnPanelSkipHintFade");
 
                 view.Advance(TurnPanelView.TurnPanelRollFadeDuration / 2f);
                 Assert.That(view.RollFade.alpha, Is.EqualTo(0f).Within(0.001f));
                 Assert.That(view.RollFade.blocksRaycasts, Is.False, "a faded Roll is not a target for a tap");
-                Assert.That(view.SkipHintFade.alpha, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(view.SkipHintText.text, Is.EqualTo("Tap anywhere to skip"));
             }
             finally
             {
@@ -473,12 +503,12 @@ namespace Frogs.Unity.EditModeTests
             }
         }
 
-        // --- Skip -------------------------------------------------------------
+        // --- No skip (TP-8) -----------------------------------------------------
 
         [Test]
-        public void TappingDuringTheTumble_JumpsToTheSettledState_StillOnTheRolledFace()
+        public void TappingAnywhereDuringTheTumble_DoesNothing_AndTheTumblePlaysOn()
         {
-            foreach (var tapTheScrim in new[] { true, false })
+            foreach (var surface in new[] { "panel", "scrim" })
             {
                 var view = CreateView(new StubTurn());
                 var reached = 0;
@@ -488,25 +518,18 @@ namespace Frogs.Unity.EditModeTests
                 {
                     Tap(view.RollButton);
                     view.Advance(TurnPanelView.DieTumbleStepDuration * 3f);
-                    Assert.That(view.DieFace, Is.Not.EqualTo(RolledFace), "the fixture: still mid-tumble");
+                    var face = view.DieFace;
+                    Assert.That(face, Is.EqualTo(Tumble[3]), "the fixture: mid-tumble");
 
-                    TapCatcher(tapTheScrim ? view.ScrimSkipCatcher : view.PanelSkipCatcher);
+                    TapAnywhere(surface == "panel" ? view.Dialog.PanelRect.gameObject : view.Dialog.Scrim.gameObject);
 
-                    Assert.That(view.DieFace, Is.EqualTo(RolledFace), "skipping lands on the rolled face, not another");
-                    Assert.That(Mathf.DeltaAngle(0f, view.DieRect.localEulerAngles.z), Is.EqualTo(0f).Within(0.01f));
-                    Assert.That(view.Phase, Is.EqualTo(TurnPanelPhase.Solving), "TP-8: straight to the settled Solving state");
-                    Assert.That(view.SkipHintFade.alpha, Is.EqualTo(0f), "the hint is gone");
-                    Assert.That(view.GlowFade.alpha, Is.EqualTo(0f), "the glow is off");
-                    Assert.That(view.IsSettled, Is.True);
-                    Assert.That(view.DieFade.alpha, Is.EqualTo(0f), "the die is gone");
-                    Assert.That(view.DrawnCard.IsFaceDown, Is.False, "the drawn card is turned over in its final place");
-                    Assert.That(view.WorkingOutGridFade.alpha, Is.EqualTo(1f), "the grid and keypad are in");
-                    Assert.That(view.PromptText.text, Is.EqualTo("Work it out"));
-                    Assert.That(reached, Is.EqualTo(1));
+                    Assert.That(view.Phase, Is.EqualTo(TurnPanelPhase.Rolling), $"a tap on the {surface} does not move the panel on");
+                    Assert.That(view.IsSettled, Is.False);
+                    Assert.That(view.DieFace, Is.EqualTo(face), "the die is where the clock put it");
+                    Assert.That(reached, Is.Zero);
 
-                    // A second tap does nothing more.
-                    TapCatcher(view.PanelSkipCatcher);
-                    Assert.That(reached, Is.EqualTo(1));
+                    view.Advance(TurnPanelView.DieTumbleStepDuration);
+                    Assert.That(view.DieFace, Is.EqualTo(Tumble[4]), "and the tumble plays on, one face at a time");
                 }
                 finally
                 {
@@ -634,11 +657,6 @@ namespace Frogs.Unity.EditModeTests
                 AssertAt(panel, view.DieRect, 962f, 296f, 260f, 260f, "die");
                 AssertAt(panel, view.RollButton.RectTransform, 882f, 656f, 420f, 128f, "Roll");
 
-                // hint: right edge on the content's, bottom 32 above the panel's.
-                Assert.That(RightEdge(panel) - RightEdge(view.SkipHintText.rectTransform), Is.EqualTo(DialogPanel.DialogPadding).Within(0.01f));
-                Assert.That(BottomEdge(view.SkipHintText.rectTransform) - BottomEdge(panel), Is.EqualTo(TurnPanelView.TurnPanelSkipHintBottom).Within(0.01f));
-                Assert.That(view.SkipHintText.fontSize, Is.EqualTo((int)TurnPanelView.TurnPanelSkipHintSize));
-
                 // header: the working-out grid's band, unchanged.
                 Assert.That(TopEdge(panel) - TopEdge(view.WhoseChip.RectTransform), Is.EqualTo(WorkingOutGridView.GridHeaderTop).Within(0.01f));
                 Assert.That(LeftEdge(view.WhoseChip.RectTransform) - LeftEdge(panel), Is.EqualTo(DialogPanel.DialogPadding).Within(0.01f));
@@ -758,9 +776,6 @@ namespace Frogs.Unity.EditModeTests
                 { "PileGlowRadius", 36f },
                 { "PileGlowFade", 0.15f },
                 { "PileGlowOffDelay", 0.245f },
-                { "TurnPanelSkipHintSize", 28f },
-                { "TurnPanelSkipHintBottom", 32f },
-                { "TurnPanelSkipHintFade", 0.2f },
                 { "DieTumbleFaceCount", 30f },
                 { "DieTumbleStepDuration", 0.04f },
                 { "DieTumbleJiggle", 8f },
@@ -1298,7 +1313,6 @@ namespace Frogs.Unity.EditModeTests
                 Assert.That(view.WorkingOutGridFade.alpha, Is.EqualTo(0f), "and the grid is not in yet");
                 Assert.That(view.WorkingOutGridFade.blocksRaycasts, Is.False);
                 Assert.That(view.PromptText.text, Is.EqualTo("Roll the die"));
-                Assert.That(view.SkipHintFade.alpha, Is.EqualTo(1f).Within(0.001f), "the hint shows while the animation runs");
 
                 // TP-7: at the start of the fade, the words change.
                 view.Advance(0.01f + (TurnPanelView.PhaseRevealDuration / 2f));
@@ -1314,7 +1328,6 @@ namespace Frogs.Unity.EditModeTests
                 Assert.That(view.WorkingOutGridFade.alpha, Is.EqualTo(1f));
                 Assert.That(view.WorkingOutGridFade.blocksRaycasts, Is.True);
                 Assert.That(view.WorkingOutGridFade.interactable, Is.True);
-                Assert.That(view.SkipHintFade.alpha, Is.EqualTo(0f), "the hint is gone");
 
                 // Nothing slid: the die is where it always was.
                 AssertAt(view.Dialog.PanelRect, view.DieRect, 962f, 296f, 260f, 260f, "die");
@@ -1364,7 +1377,7 @@ namespace Frogs.Unity.EditModeTests
         }
 
         [Test]
-        public void TappingDuringTheMoveIntoSolving_JumpsToTheSettledState()
+        public void TappingAnywhereDuringTheMoveIntoSolving_DoesNothing()
         {
             var view = CreateView(new StubTurn());
 
@@ -1374,20 +1387,20 @@ namespace Frogs.Unity.EditModeTests
                 view.Advance(SolvingStart() + PileCard.PileCardLiftDuration + 0.05f);
                 Assert.That(view.Phase, Is.EqualTo(TurnPanelPhase.Solving));
                 Assert.That(view.IsSettled, Is.False, "the fixture: mid-way through the move");
+                var turn = view.DrawnCard.Turn;
 
-                TapCatcher(view.PanelSkipCatcher);
+                TapAnywhere(view.Dialog.PanelRect.gameObject);
+                TapAnywhere(view.Dialog.Scrim.gameObject);
 
-                Assert.That(view.IsSettled, Is.True);
-                Assert.That(view.DrawnCard.IsFaceDown, Is.False);
-                Assert.That(view.DrawnCard.Turn, Is.EqualTo(PileCard.PileCardRevealTurn).Within(0.001f));
-                Assert.That(view.DieFade.alpha, Is.EqualTo(0f));
-                Assert.That(view.GlowFade.alpha, Is.EqualTo(0f));
-                Assert.That(view.WorkingOutGridFade.alpha, Is.EqualTo(1f));
-                Assert.That(view.SkipHintFade.alpha, Is.EqualTo(0f));
-                Assert.That(view.PromptText.text, Is.EqualTo("Work it out"));
+                Assert.That(view.IsSettled, Is.False, "TP-8: no tap settles the panel");
+                Assert.That(view.DrawnCard.Turn, Is.EqualTo(turn).Within(0.0001f), "the card is where the clock put it");
+                Assert.That(view.DieFade.alpha, Is.EqualTo(1f), "the die is still there");
+                Assert.That(view.WorkingOutGridFade.alpha, Is.EqualTo(0f), "the grid is not in yet");
+                Assert.That(view.PromptText.text, Is.EqualTo("Roll the die"));
+                Assert.That(view.WorkingOutGrid.AnswerText, Is.Empty, "the tap reached nothing underneath");
 
-                // The tap that skips does nothing else: no digit, no move.
-                Assert.That(view.WorkingOutGrid.AnswerText, Is.Empty);
+                view.Advance(LongEnough);
+                Assert.That(view.IsSettled, Is.True, "the clock still gets there");
             }
             finally
             {
@@ -1759,14 +1772,15 @@ namespace Frogs.Unity.EditModeTests
             button.OnPointerUp(eventData);
         }
 
-        // A tap that begins and ends on the catcher — what a finger on the
-        // panel or the scrim delivers.
-        static void TapCatcher(TurnPanelSkipCatcher catcher)
+        // A tap that begins and ends on one surface — what a finger on the
+        // panel or the scrim delivers — sent to whatever on it listens.
+        static void TapAnywhere(GameObject surface)
         {
             var eventData = new PointerEventData(null);
 
-            catcher.OnPointerDown(eventData);
-            catcher.OnPointerClick(eventData);
+            ExecuteEvents.Execute(surface, eventData, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.Execute(surface, eventData, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(surface, eventData, ExecuteEvents.pointerClickHandler);
         }
 
         /// <summary>

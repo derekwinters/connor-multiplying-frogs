@@ -9,9 +9,9 @@ namespace Frogs.Core.Tests
     /// (#200) and from nothing else. docs/adr/0002-structured-working-out-grid.md
     /// pins the three shapes; docs/specs/rules.md — "a card is one
     /// multiplication problem, and the player answers it... equals the
-    /// product on the card". Only the digit-count bounds are asserted here —
-    /// per #203, nothing about which values within those bounds come up, and
-    /// nothing about whether a single-digit multiplier may be zero.
+    /// product on the card". Only the bounds are asserted here — the digit
+    /// counts, and Derek's floor of 2 on the single-digit multiplier — and per
+    /// #203, nothing about which values within those bounds come up.
     /// </summary>
     public sealed class CardTests
     {
@@ -31,11 +31,7 @@ namespace Frogs.Core.Tests
             var card = Card.Draw(Pile.Easy, rng);
 
             Assert.That(card.Multiplicand, Is.InRange(Card.TwoDigitMinimum, Card.TwoDigitMaximum));
-
-            // "Below 10" only — deliberately not a lower-bound check. Whether
-            // a single-digit multiplier can be 0 is an open question #203
-            // does not settle; see Card.OneDigitMaximum.
-            Assert.That(card.Multiplier, Is.LessThanOrEqualTo(Card.OneDigitMaximum));
+            Assert.That(card.Multiplier, Is.InRange(Card.OneDigitMinimum, Card.OneDigitMaximum));
         }
 
         [Test]
@@ -58,6 +54,44 @@ namespace Frogs.Core.Tests
 
             Assert.That(card.Multiplicand, Is.InRange(Card.ThreeDigitMinimum, Card.ThreeDigitMaximum));
             Assert.That(card.Multiplier, Is.InRange(Card.TwoDigitMinimum, Card.TwoDigitMaximum));
+        }
+
+        // Derek's call: "let's make the minimum number be 2. Multiplying by 0
+        // and 1 is too easy." The Easy pile's single-digit multiplier is the
+        // only operand that could be 0 or 1, so it is the one this holds —
+        // over enough draws that a 0 or a 1 slipping through would show.
+        [Test]
+        public void Draw_ForTheEasyPile_NeverDealsAMultiplierBelowTwo()
+        {
+            var rng = Rng.FromSeed(Seed);
+
+            for (var draw = 0; draw < DrawCount; draw++)
+            {
+                var card = Card.Draw(Pile.Easy, rng);
+
+                Assert.That(card.Multiplier, Is.GreaterThanOrEqualTo(2), $"draw {draw}: no x 0 and no x 1");
+            }
+        }
+
+        // The bound moved up, not the range shrinking from the top: both
+        // ends of 2 to 9 are still dealt.
+        [Test]
+        public void Draw_ForTheEasyPile_DealsBothTwoAndNine()
+        {
+            var rng = Rng.FromSeed(Seed);
+            var dealtTwo = false;
+            var dealtNine = false;
+
+            for (var draw = 0; draw < DrawCount; draw++)
+            {
+                var multiplier = Card.Draw(Pile.Easy, rng).Multiplier;
+                dealtTwo |= multiplier == 2;
+                dealtNine |= multiplier == 9;
+            }
+
+            Assert.That(Card.OneDigitMinimum, Is.EqualTo(2));
+            Assert.That(dealtTwo, Is.True, "2 is the lowest multiplier, and it is dealt");
+            Assert.That(dealtNine, Is.True, "9 is still the highest");
         }
 
         // Nothing beyond the digit bounds is asserted here — no claim about
@@ -86,7 +120,7 @@ namespace Frogs.Core.Tests
                     Assert.That(card.Multiplicand,
                         Is.InRange(Card.TwoDigitMinimum, Card.TwoDigitMaximum), $"draw {draw}");
                     Assert.That(card.Multiplier,
-                        Is.LessThanOrEqualTo(Card.OneDigitMaximum), $"draw {draw}");
+                        Is.InRange(Card.OneDigitMinimum, Card.OneDigitMaximum), $"draw {draw}");
                     break;
 
                 case Pile.Medium:

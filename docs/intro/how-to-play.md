@@ -68,7 +68,8 @@ A turn is one player's complete go, and it always goes the same way.
     | 5 or 6 | The hardest | 3-digit × 2-digit, like `331 × 41` |
 
     You never choose your pile, and there is no way to swap the card once it is
-    drawn. Getting an easy one is luck.
+    drawn. Getting an easy one is luck. You will never be asked to multiply by
+    0 or by 1 — the 1-digit number on an easy card is always 2 to 9.
 
 4. **You work it out.** The card is proper long multiplication, so the game
    gives you somewhere to do it: a **working-out grid**, with **carry boxes**

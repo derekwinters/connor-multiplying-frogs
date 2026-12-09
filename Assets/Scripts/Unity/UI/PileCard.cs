@@ -31,7 +31,7 @@ namespace Frogs.Unity.UI
     /// is told how far through its pick-up (<see cref="PickUp"/>) and its
     /// turn-over (<see cref="TurnOver"/>) it is, and it eases, flips, turns
     /// and grows itself to match. It keeps no clock: the turn panel's is the
-    /// only one, so a skip is the panel saying "all the way".
+    /// only one, and settling is the panel saying "all the way".
     ///
     /// The card's own rect never turns or grows. Its <see cref="BodyRect"/>
     /// does, about the card's centre, with the shadow beside it turned and

@@ -19,8 +19,9 @@ namespace Frogs.Core
     /// | Hard | 3-digit × 2-digit | `331 × 41` |
     ///
     /// That table pins digit counts and nothing else. Which values inside a
-    /// shape's bounds come up, and how often, is not decided by this type —
-    /// see <see cref="OneDigitMinimum"/> — and per docs/specs/reference/index.md
+    /// shape's bounds come up, and how often, is not decided by this type
+    /// beyond the one floor Derek set — see <see cref="OneDigitMinimum"/> —
+    /// and per docs/specs/reference/index.md
     /// #still-unsettled, the rest of what the classroom deck actually
     /// constrains (repeated digits, forced carries, trivial problems) waits on
     /// the real deck being photographed (#171).
@@ -28,17 +29,16 @@ namespace Frogs.Core
     public sealed class Card
     {
         /// <summary>
-        /// The lowest value a single-digit operand may draw.
+        /// The lowest value a single-digit operand may draw: `2`.
         ///
-        /// Whether the classroom deck ever deals a multiplier of `0` is not
-        /// settled by any sample card, ADR, or spec page (#203) — "1-digit"
-        /// could mean 0–9 or 1–9. `0` is the arithmetically neutral reading of
-        /// "single digit" and adds no constraint beyond the digit count, so it
-        /// is what this provisional generator draws from; it is not a claim
-        /// that `0` belongs in the real deck, and nothing here asserts it one
-        /// way or the other.
+        /// Derek's call, after playing it: "let's make the minimum number be
+        /// 2. Multiplying by 0 and 1 is too easy." So the Easy pile never
+        /// deals `× 0` or `× 1`, and its multiplier runs from 2 to 9. This was
+        /// `0` before — a provisional reading of "single digit" (#203) — and
+        /// is now a decision rather than a reading. It is a decision about this
+        /// game, not a claim about what the classroom deck holds (#171).
         /// </summary>
-        public const int OneDigitMinimum = 0;
+        public const int OneDigitMinimum = 2;
 
         /// <summary>The highest value a single-digit operand may draw.</summary>
         public const int OneDigitMaximum = 9;

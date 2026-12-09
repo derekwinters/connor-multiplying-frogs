@@ -29,7 +29,7 @@ can still be read, and so links to its invariants keep working.
 | No re-roll, no discard; nothing can change which pile was drawn | Unchanged. The roll happens once, in `Core`, and the panel has no control that undoes it |
 | Every pile is worth the same one lily pad | [Nothing on the panel implies one pile is worth more](turn-panel.md#invariants) |
 | Cannot be dismissed; back is inert | [The panel cannot be dismissed, in any phase](turn-panel.md#invariants) |
-| The animation is a readout and can be skipped by tapping anywhere ([Behaviour](#behaviour)) | [The roll happens in `Core` first](turn-panel.md#invariants), and [tap anywhere to skip](turn-panel.md#tp-8) |
+| The animation is a readout and can be skipped by tapping anywhere ([Behaviour](#behaviour)) | [The roll happens in `Core` first](turn-panel.md#invariants). The skip was carried across and later **dropped**: the turn panel's animation always plays out in full ([TP-8](turn-panel.md#tp-8)) |
 
 **Constants**:
 

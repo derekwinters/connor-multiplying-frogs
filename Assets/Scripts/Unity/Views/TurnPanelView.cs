@@ -29,7 +29,7 @@ namespace Frogs.Unity.Views
     ///
     /// **Ready**: the three piles face down, the die resting on 1, and the
     /// panel's own `Roll`. **Rolling**: `Roll` asks Core to roll, and only
-    /// then does anything move. `Roll` fades out, the hint fades in, the die
+    /// then does anything move. `Roll` fades out, the die
     /// plays the faces Core handed back one <see cref="DieTumbleStepDuration"/>
     /// each, jiggling, lands unturned on the rolled face and rests there for
     /// <see cref="DieSettleHold"/> while the drawn pile glows.
@@ -50,8 +50,9 @@ namespace Frogs.Unity.Views
     /// ever steps forward.
     ///
     /// **One clock.** Everything that moves is drawn from how long it has
-    /// been since `Roll` was pressed, advanced by <see cref="Advance"/>. A
-    /// tap anywhere to skip is that clock jumping to the end.
+    /// been since `Roll` was pressed, advanced by <see cref="Advance"/>, and
+    /// nothing else moves it: there is no tap to skip (TP-8). The animation
+    /// is about three seconds and always plays out in full.
     ///
     /// **Back is inert, and that is why there is no handler for it.** The
     /// router already does nothing on back for
@@ -94,11 +95,6 @@ namespace Frogs.Unity.Views
         /// <summary>`PileGlowOffDelay`: 0.245 s into the turn-over, which is 35 % of <c>PileCardRevealDuration</c>.</summary>
         public const float PileGlowOffDelay = 0.245f;
 
-        // The hint.
-        public const float TurnPanelSkipHintSize = 28f;
-        public const float TurnPanelSkipHintBottom = 32f;
-        public const float TurnPanelSkipHintFade = 0.2f;
-
         // The timing.
         public const int DieTumbleFaceCount = 30;
         public const float DieTumbleStepDuration = 0.04f;
@@ -124,14 +120,12 @@ namespace Frogs.Unity.Views
         const string PromptLabel = "Roll the die";
         const string SolvingPromptLabel = "Work it out";
         const string RollLabel = "Roll";
-        const string SkipHintLabel = "Tap anywhere to skip";
 
         const string BuiltinLabelFontName = "LegacyRuntime.ttf";
 
         // style-guide.md's palette.
         static readonly Color InkColor = new Color32(0x1A, 0x26, 0x14, 0xFF); // `Ink`
         static readonly Color InkSoftColor = new Color32(0x3B, 0x4A, 0x33, 0xFF); // `InkSoft`
-        static readonly Color ReedColor = new Color32(0x6B, 0x7A, 0x62, 0xFF); // `Reed`
         static readonly Color LimeColor = new Color32(0x87, 0xBD, 0x01, 0xFF); // `Lime`
         static readonly Color WhiteColor = Color.white; // `White`
 
@@ -142,8 +136,6 @@ namespace Frogs.Unity.Views
 
         RectTransform _rect;
         DialogPanel _dialog;
-        TurnPanelSkipCatcher _scrimSkipCatcher;
-        TurnPanelSkipCatcher _panelSkipCatcher;
 
         PlayerChip _whoseChip;
         Text _promptText;
@@ -165,9 +157,6 @@ namespace Frogs.Unity.Views
         CanvasGroup _rollFade;
         Button _rollButton;
 
-        Text _skipHintText;
-        CanvasGroup _skipHintFade;
-
         WorkingOutGridView _grid;
         CanvasGroup _gridFade;
 
@@ -184,8 +173,7 @@ namespace Frogs.Unity.Views
         Vector2 _drawnCardRest;
 
         /// <summary>
-        /// The panel has moved to Solving, by its own clock or by a tap to
-        /// skip: the turn has begun answering and the card is about to be
+        /// The panel has moved to Solving, by its own clock: the turn has begun answering and the card is about to be
         /// turned over. Raised once per turn.
         /// </summary>
         public event Action SolvingReached;
@@ -217,26 +205,6 @@ namespace Frogs.Unity.Views
             {
                 EnsureInitialized();
                 return _panel.Phase;
-            }
-        }
-
-        /// <summary>A tap on the dimmed board round the panel.</summary>
-        public TurnPanelSkipCatcher ScrimSkipCatcher
-        {
-            get
-            {
-                EnsureInitialized();
-                return _scrimSkipCatcher;
-            }
-        }
-
-        /// <summary>A tap on the panel itself.</summary>
-        public TurnPanelSkipCatcher PanelSkipCatcher
-        {
-            get
-            {
-                EnsureInitialized();
-                return _panelSkipCatcher;
             }
         }
 
@@ -391,7 +359,7 @@ namespace Frogs.Unity.Views
         }
 
         /// <summary>
-        /// True once the move into Solving is over, by the clock or by a skip:
+        /// True once the move into Solving is over:
         /// the card turned over, the die gone, the grid and keypad in and live.
         /// </summary>
         public bool IsSettled
@@ -447,26 +415,6 @@ namespace Frogs.Unity.Views
             }
         }
 
-        /// <summary>`Tap anywhere to skip`.</summary>
-        public Text SkipHintText
-        {
-            get
-            {
-                EnsureInitialized();
-                return _skipHintText;
-            }
-        }
-
-        /// <summary>The hint's fade, in over <see cref="TurnPanelSkipHintFade"/> as the tumble begins.</summary>
-        public CanvasGroup SkipHintFade
-        {
-            get
-            {
-                EnsureInitialized();
-                return _skipHintFade;
-            }
-        }
-
         void Awake()
         {
             EnsureInitialized();
@@ -512,7 +460,6 @@ namespace Frogs.Unity.Views
 
             _rollButton.SetDisabled(false);
             SetFade(_rollFade, 1f, interactive: true);
-            SetFade(_skipHintFade, 0f, interactive: false);
             SetFade(_glowFade, 0f, interactive: false);
             SetFade(_dieFade, 1f, interactive: false);
             SetFade(_gridFade, 0f, interactive: false);
@@ -571,31 +518,6 @@ namespace Frogs.Unity.Views
             ApplySolving();
         }
 
-        /// <summary>
-        /// TP-8: jumps from wherever the animation has got to straight to the
-        /// settled Solving state: the die gone, the drawn card turned over in
-        /// its final place, the other two where they always were, the glow
-        /// off, the grid and keypad in, the words `Work it out`, the hint
-        /// gone. Does nothing before `Roll`, when there is nothing to skip,
-        /// and nothing once settled, when there is nothing left.
-        /// </summary>
-        public void Skip()
-        {
-            EnsureInitialized();
-
-            if (_panel.Phase == TurnPanelPhase.Ready || _settled)
-            {
-                return;
-            }
-
-            if (_panel.Phase == TurnPanelPhase.Rolling)
-            {
-                EnterSolving();
-            }
-
-            Settle();
-        }
-
         // Unity does not run Awake() on AddComponent outside play mode — the
         // same guard every view here has.
         void EnsureInitialized()
@@ -626,28 +548,12 @@ namespace Frogs.Unity.Views
 
             _dialog.SetSize(TurnPanelWidth, TurnPanelHeight);
 
-            _scrimSkipCatcher = AddSkipCatcher(_dialog.Scrim.gameObject);
-            _panelSkipCatcher = AddSkipCatcher(_dialog.PanelRect.gameObject);
-
             BuildHeader();
             BuildPiles();
             BuildStage();
-            BuildHint();
             BuildGrid();
 
             ShowDie(ReadyFace, 0f);
-        }
-
-        TurnPanelSkipCatcher AddSkipCatcher(GameObject target)
-        {
-            var catcher = target.GetComponent<TurnPanelSkipCatcher>();
-            if (catcher == null)
-            {
-                catcher = target.AddComponent<TurnPanelSkipCatcher>();
-            }
-
-            catcher.Tapped += Skip;
-            return catcher;
         }
 
         // `header`: the working-out grid's header band, unchanged — the chip
@@ -883,24 +789,6 @@ namespace Frogs.Unity.Views
             _rollButton.Clicked += HandleRollClicked;
         }
 
-        // `hint`: its right edge on the content's, its bottom
-        // TurnPanelSkipHintBottom above the panel's bottom edge.
-        void BuildHint()
-        {
-            _skipHintText = BuildText("SkipHint", _dialog.PanelRect, TurnPanelSkipHintSize, ReedColor, TextAnchor.LowerRight);
-            _skipHintText.fontStyle = FontStyle.Bold;
-            _skipHintText.text = SkipHintLabel;
-
-            var hintRect = _skipHintText.rectTransform;
-            hintRect.anchorMin = new Vector2(1f, 0f);
-            hintRect.anchorMax = new Vector2(1f, 0f);
-            hintRect.pivot = new Vector2(1f, 0f);
-            hintRect.sizeDelta = new Vector2(ContentWidth(), TurnPanelSkipHintSize);
-            hintRect.anchoredPosition = new Vector2(-DialogPanel.DialogPadding, TurnPanelSkipHintBottom);
-
-            _skipHintFade = _skipHintText.gameObject.AddComponent<CanvasGroup>();
-        }
-
         // `grid` and `keypad`, with `Help me` in the header band: the
         // working-out grid, laid over the whole panel so it measures its
         // regions from the panel's edges as the spec does, drawn last, and
@@ -949,7 +837,6 @@ namespace Frogs.Unity.Views
         void ApplyRolling()
         {
             _rollFade.alpha = 1f - Mathf.Clamp01(_rollingElapsed / TurnPanelRollFadeDuration);
-            _skipHintFade.alpha = Mathf.Clamp01(_rollingElapsed / TurnPanelSkipHintFade);
 
             var last = _tumble.Count - 1;
             var index = Mathf.Min(Mathf.FloorToInt((_rollingElapsed + StepTolerance) / DieTumbleStepDuration), last);
@@ -1024,18 +911,16 @@ namespace Frogs.Unity.Views
             }
 
             // TP-7: the words change as the fade starts; the die goes and the
-            // grid comes in where they stand; the hint fades out.
+            // grid comes in where they stand.
             SetPrompt(SolvingPromptLabel);
 
             var revealed = Mathf.Clamp01((time - phaseRevealStart) / PhaseRevealDuration);
             _dieFade.alpha = 1f - revealed;
             _gridFade.alpha = revealed;
-            _skipHintFade.alpha = 1f - Mathf.Clamp01((time - phaseRevealStart) / TurnPanelSkipHintFade);
         }
 
-        // The settled Solving state (TP-8), reached by the clock or by a skip,
-        // and only then does the grid take a tap: the tap that skips does
-        // not reach the grid underneath.
+        // The settled Solving state, reached by the clock at the end of the
+        // phase reveal, and only then does the grid take a tap.
         void Settle()
         {
             _settled = true;
@@ -1047,7 +932,6 @@ namespace Frogs.Unity.Views
             SetPrompt(SolvingPromptLabel);
 
             SetFade(_rollFade, 0f, interactive: false);
-            SetFade(_skipHintFade, 0f, interactive: false);
             SetFade(_glowFade, 0f, interactive: false);
             SetFade(_dieFade, 0f, interactive: false);
             SetFade(_gridFade, 1f, interactive: true);

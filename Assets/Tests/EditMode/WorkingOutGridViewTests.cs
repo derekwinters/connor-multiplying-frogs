@@ -1343,40 +1343,6 @@ namespace Frogs.Unity.EditModeTests
         }
 
         [Test]
-        public void HelpMe_OnACardWithNoProducts_PrintsNothing_GrowsNothing_AndStillGoesDisabled()
-        {
-            // `68 × 0` — a card the Easy pile can deal, since
-            // Card.OneDigitMinimum is 0, and a card DigitProducts reports no
-            // products for. What the player *should* see is a taste call
-            // nobody has made (#433); until then this is the page's own rule
-            // read literally, and it neither crashes nor draws anything.
-            var turn = Turn(Pile.Easy, 68, 0);
-            var view = CreateView(turn);
-
-            try
-            {
-                Assert.That(DigitProducts.For(turn.Card), Is.Empty, "an operand of `0` has no parts at all");
-
-                var height = view.GridRect.rect.height;
-
-                PressHelpMe(view);
-
-                Assert.That(view.HelpItems, Is.Empty, "nothing to print, so nothing is printed");
-                Assert.That(
-                    view.AdditionRowCount,
-                    Is.EqualTo(WorkingOutGrid.GridAdditionRowsAtStart),
-                    "max(GridAdditionRowsAtStart, 0) is the count the card was dealt");
-                Assert.That(view.GridRect.rect.height, Is.EqualTo(height).Within(0.001f));
-                Assert.That(EditableTexts(view), Is.All.Empty);
-                Assert.That(view.HelpMeButton.IsDisabled, Is.True, "step three happens whatever steps one and two found");
-            }
-            finally
-            {
-                Destroy(view);
-            }
-        }
-
-        [Test]
         public void Panel_LaysOutHeaderGridAndKeypad_AtTheMockupsOwnGeometry()
         {
             var view = CreateView(Turn(Pile.Hard));
@@ -2603,7 +2569,8 @@ namespace Frogs.Unity.EditModeTests
 
         /// <summary>
         /// A turn on one named card — the worked examples the spec page and the
-        /// mockups are written in: `12 x 34`, `68 x 5`, `68 x 0`.
+        /// mockups are written in: `12 x 34`, `68 x 5`. It can only find a
+        /// card some pile actually deals.
         ///
         /// <see cref="Card"/> only builds through <see cref="Card.Draw"/>, and
         /// <c>Card.Of</c> is internal to <c>Frogs.Core</c>, so the card is

@@ -92,7 +92,7 @@ namespace Frogs.Core.Tests
         // The bound the working-out grid depends on: `Help me` grows the
         // addition section to one row per product, so a card that made more
         // products than `GridAdditionRowsMax` would be a card the grid cannot
-        // hold. Asserted over *every* card each pile can deal — 90,000 of
+        // hold. Asserted over *every* card each pile can deal — 89,820 of
         // them, which the fast suite gets through in well under a second —
         // rather than over one example, because the interesting card is the
         // one nobody thought to write down.

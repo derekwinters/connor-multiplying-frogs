@@ -712,17 +712,14 @@ namespace Frogs.Unity.EditModeTests
             return headline;
         }
 
-        // The board's Roll, the panel's Roll, and a tap to skip the tumble —
-        // what a player who has seen it forty times does. Returns the card
-        // Core drew.
+        // The board's Roll, the panel's Roll, and the animation played out to
+        // the settled grid — there is no skip (turn-panel.md TP-8). Returns
+        // the card Core drew.
         static Card RollToTheGrid(AppRoot root, Game game)
         {
             Tap(root.Board.RollButton);
             Tap(root.TurnPanel.RollButton);
-
-            var eventData = new PointerEventData(null);
-            root.TurnPanel.PanelSkipCatcher.OnPointerDown(eventData);
-            root.TurnPanel.PanelSkipCatcher.OnPointerClick(eventData);
+            root.TurnPanel.Advance(LongEnough);
 
             return game.DrawnCard;
         }

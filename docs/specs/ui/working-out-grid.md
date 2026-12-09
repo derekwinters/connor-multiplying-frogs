@@ -676,7 +676,9 @@ past it.
   and nothing shrinks.
 
   **On a card with no products, the three steps still run and two of them do
-  nothing.** `68 × 0` makes no products
+  nothing.** No pile can deal such a card any more — the Easy pile's
+  multiplier starts at 2 ([what `Core` owns](#what-core-owns-the-product-list))
+  — so this is a guard, not a turn anyone plays. `68 × 0` makes no products
   ([what `Core` owns](#what-core-owns-the-product-list)), so the section grows
   to `max(GridAdditionRowsAtStart, 0)` — the count it was dealt — nothing is
   printed, and the button goes to `Disabled` anyway, because step three is not
@@ -776,9 +778,12 @@ invent a different one:
   `(40,2) (40,100)` — two products, not six — because `40 × 0` is a row that
   adds nothing and a line of writing that teaches nothing. An operand of `0`
   therefore has no parts at all, which is the same rule rather than a case of
-  its own: `68 × 0` — a card the Easy pile can deal, since
+  its own: `68 × 0` makes **no products**, and `Help me` on it would have
+  nothing to print. **No pile deals that card.**
   [`Card.OneDigitMinimum`](https://github.com/derekwinters/connor-multiplying-frogs/blob/main/Assets/Scripts/Core/Card.cs)
-  is `0` — makes **no products**, and `Help me` on it has nothing to print.
+  is `2` — Derek's call, *"multiplying by 0 and 1 is too easy"* — and every
+  other operand is at least 10, so every card the piles deal has at least one
+  product.
   What the shell does with an empty list is the shell's, and as built
   ([#416](https://github.com/derekwinters/connor-multiplying-frogs/issues/416))
   it prints nothing, grows nothing and disables the button anyway — see
@@ -793,7 +798,7 @@ This is tested in the fast `Core` suite with no editor, which is the point of
 putting it there —
 [`Tests/Core/DigitProductsTests.cs`](https://github.com/derekwinters/connor-multiplying-frogs/blob/main/Tests/Core/DigitProductsTests.cs)
 holds the worked examples above, and it holds the `GridAdditionRowsMax` bound
-over **every card the three piles can deal** — all 90,000 of them — rather than
+over **every card the three piles can deal** — all 89,820 of them — rather than
 over one example, because the card that would break a bound is the one nobody
 thought to write down.
 
@@ -1111,8 +1116,10 @@ Question 13 arrived with the built button
 
 - **13. What should `Help me` do on a card with no products?**
   ([#433](https://github.com/derekwinters/connor-multiplying-frogs/issues/433))
-  `68 × 0` is a card the easy pile can deal and a card this button has nothing
-  to print for. What is built is the three steps above read literally: nothing
+  **Unreachable since the Easy pile's multiplier became 2 to 9**, because no
+  pile deals a card with no products any more; the question stays listed until
+  #433 is closed by whoever owns it. `68 × 0` was a card the easy pile could
+  deal and a card this button has nothing to print for. What is built is the three steps above read literally: nothing
   moves, nothing is printed, and the button greys out — so the press looks like
   it did nothing, which is the one thing an eight-year-old responds to by
   pressing again. The alternatives are leaving the button live on such a card,

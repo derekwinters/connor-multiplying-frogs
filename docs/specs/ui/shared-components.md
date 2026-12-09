@@ -1073,8 +1073,8 @@ are on [the turn panel](turn-panel.md#the-glow).
 - It is told which pile it is and, once drawn, which problem to show. It never
   draws a problem itself; that is Core's.
 - The pick-up and the turn-over run once per turn, in that order, with
-  `PileCardLiftHold` between them. A tap anywhere skips them, and the rest of the
-  animation, to the settled state: [the turn panel's TP-8](turn-panel.md#tp-8).
+  `PileCardLiftHold` between them, and always play out in full: nothing skips
+  them ([the turn panel's TP-8](turn-panel.md#tp-8)).
 
 #### Open questions
 

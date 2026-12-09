@@ -36,6 +36,17 @@ comes out exactly.
 > [working-out grid](working-out-grid.md#named-constants)'s; both pages say
 > what changed. The sums below are layout D's.
 
+> **How the spec is changing (#548).** This page used to let a tap anywhere,
+> from the panel's `Roll` until the panel settled, jump straight to the settled
+> Solving state, with the words `Tap anywhere to skip` at the bottom right
+> while the animation ran. That is gone. Derek, after playing it: *"Let's just
+> get rid of tap to skip, the animation is fast enough."* Taps around the
+> panel had been making the animation misbehave, and at about three seconds
+> there is nothing worth skipping. The animation now always plays out in full,
+> a tap anywhere does nothing, and the hint, its region and its three
+> `TurnPanelSkipHint*` constants are removed. [TP-8](#tp-8) keeps its number
+> and now says there is no skip.
+
 **This page owns the panel**: its regions, where they sit, the die, the
 `Roll` button, the phases and the motion between them. It does **not** own two
 things it shows:
@@ -65,10 +76,9 @@ inert. Once the board's `Roll` is pressed, the turn is under way.
 another. The three piles are drawn the same size, in the same style, with no
 score, star or bonus. They differ only in their pips and their name. The lime
 glow marks the pile that was drawn, never the best or hardest one.
-**Invariant:** the whole animation can be skipped by tapping anywhere. A tap at
-any moment from the `Roll` press until the panel has settled in Solving jumps
-straight to the settled Solving state. A four-player game plays this forty
-times, and by the fortieth nobody wants to watch it.
+**Invariant:** the animation cannot be skipped. From the `Roll` press until the
+panel has settled in Solving, it plays out in full, about three seconds, and a
+tap anywhere does nothing. Nothing but the panel's own clock moves it on.
 **Invariant:** the tumble shows only faces that a real die could roll into
 next. Two faces in a row are never the same, and never opposite each other.
 Opposite faces add up to 7.
@@ -124,21 +134,14 @@ Each is one behaviour, numbered so a build issue and its test can name it.
 - **TP-7: The phase reveal.** <a id="tp-7"></a> When the card lands, over
   `PhaseRevealDuration`, the die fades out where it stands and the grid and
   keypad fade in where they stand. Nothing slides. At the start of that fade
-  the header's words change from `Roll the die` to `Work it out`, and the
-  skip hint fades out.
-- **TP-8: Skip.** <a id="tp-8"></a> A tap anywhere on the screen during Rolling,
-  or during the move into Solving, jumps straight to the settled Solving state:
-  - the die is gone;
-  - the drawn card is turned over in its final place;
-  - the other two cards are where they always were;
-  - the glow is off;
-  - the grid and keypad are in;
-  - the words say `Work it out`;
-  - the hint is gone.
-
-  The tap that skips does nothing else. It does not reach the grid or the
-  keypad underneath. While the animation runs, the hint
-  `Tap anywhere to skip` sits at the bottom right.
+  the header's words change from `Roll the die` to `Work it out`.
+- **TP-8: No skip.** <a id="tp-8"></a> A tap anywhere on the screen, on the
+  panel or on the scrim, in Ready, during Rolling or during the move into
+  Solving, does nothing. It does not hurry the animation, settle the panel,
+  or reach the grid and keypad underneath. Nothing on screen offers a skip.
+  (This used to be a tap-anywhere skip with a `Tap anywhere to skip` hint;
+  Derek removed it in
+  [#548](https://github.com/derekwinters/connor-multiplying-frogs/issues/548).)
 - **TP-9: Back is inert.** <a id="tp-9"></a> Hardware back does nothing in
   any phase.
 
@@ -154,7 +157,6 @@ Each region keeps one name in every phase it appears in.
 | `roll` | The panel's `Roll` button | Shown | Faded out | — |
 | `grid` | The working-out grid: [working-out grid](working-out-grid.md)'s `grid` and `help` | — | — | Faded in |
 | `keypad` | The keypad and `Check it`: [working-out grid](working-out-grid.md)'s `keypad` and `submit` | — | — | Faded in |
-| `hint` | `Tap anywhere to skip` | — | Shown | — |
 
 `die` and `roll` together are the **stage**: the space to the right of
 `piles` in Ready and Rolling. `grid` and `keypad` take that same space in
@@ -201,10 +203,6 @@ the pile card measures its own numbers. The content runs from `DialogPadding`
 - **`help`** is the grid page's right-aligned column, its right edge
   `GridHelpGap` left of the grid. On a Hard card its widest line, `40 × 300`,
   is 122.5 px, inside the 128 px kept for it.
-- **`hint`** has its right edge at the content's right edge and its bottom
-  `TurnPanelSkipHintBottom` above the panel's bottom edge. That is in the
-  panel's padding, below everything else. The hint only shows while the stage
-  is empty below the die.
 
 **Where an odd pixel has to be split, it goes right, or down.** Centring an
 even width in an odd space, or an odd width in an even one, leaves one pixel
@@ -386,15 +384,6 @@ The glow marks which pile the die sent you to. The
 | Fade in, and fade out | `PileGlowFade` | 0.15 s |
 | When it goes, measured into the turn-over | `PileGlowOffDelay` | 0.245 s, 35 % of `PileCardRevealDuration` |
 
-### The hint
-
-| Element | Constant | Value |
-| --- | --- | --- |
-| Words | — | `Tap anywhere to skip` |
-| Size | `TurnPanelSkipHintSize` | 28 px, `FontBody` at `WeightQuiet`, `Reed` |
-| Its bottom edge above the panel's bottom edge | `TurnPanelSkipHintBottom` | 32 px |
-| Fade in and out | `TurnPanelSkipHintFade` | 0.2 s |
-
 ### The timing
 
 | Element | Constant | Value |
@@ -409,23 +398,24 @@ The glow marks which pile the die sent you to. The
 **Why 40 ms.** Thirty faces at 40 ms is 1.2 s, which is the same length as the
 old dialog's whole entry. At 25 faces a second each face is still seen as a
 face rather than a blur, and the turn changes are fast enough to read as a
-die tumbling rather than a slideshow. It is short enough to sit through on most
-turns of a four-player game. The ones nobody wants to watch are what
-[skip](#tp-8) is for. Derek agreed it in the prototype.
+die tumbling rather than a slideshow. Derek agreed it in the prototype. It is
+short enough to sit through on every turn of a four-player game: Derek's
+judgement in #548, *"the animation is fast enough"*, is why there is
+[no skip](#tp-8).
 
 **The whole sequence, from the panel's `Roll`:**
 
 | From | To | What happens |
 | --- | --- | --- |
-| 0 | 0.2 s | `Roll` fades out; the hint fades in |
+| 0 | 0.2 s | `Roll` fades out |
 | 0 | 1.2 s | 30 faces, 40 ms each, jiggling |
 | 1.2 s | 1.55 s | The die rests on the rolled face; the glow fades in |
 | 1.55 s | 1.85 s | The drawn card is picked up |
 | 1.85 s | 2.0 s | It rests, picked up |
 | 2.0 s | 2.7 s | It turns over and lands on the three piles; the glow fades out from 2.245 s |
-| 2.7 s | 2.95 s | The die fades out, the grid and keypad fade in, the words change, the hint fades out |
+| 2.7 s | 2.95 s | The die fades out, the grid and keypad fade in, the words change |
 
-About three seconds, end to end, or one tap.
+About three seconds, end to end, every time.
 
 ## Elements
 
@@ -452,8 +442,6 @@ About three seconds, end to end, or one tap.
 - **Working-out grid, keypad, `Check it`, `Help me`**: exactly as the
   [working-out grid](working-out-grid.md#elements) specifies. `Check it` is
   disabled until there is a digit in the answer row, so it arrives disabled.
-- **`Tap anywhere to skip`**: words, not a button. The whole screen is the
-  thing to tap.
 
 **The grid's card readout pill is gone.** It used to show
 `331 × 41 · hard pile` in the header, because the grid dialog had no other way
@@ -472,7 +460,7 @@ agreed has no pill.
 - **Ready → Rolling.** `Roll` is pressed. `Core` rolls the die and draws the
   card, then hands the view the rolled face, the drawn card and the tumble's 30
   faces. Only then does anything move. `Roll` fades out over
-  `TurnPanelRollFadeDuration`, the hint fades in, and the die starts its
+  `TurnPanelRollFadeDuration`, and the die starts its
   tumble where it stands. Nothing moves across the panel.
 - **Rolling.** The die tumbles through `DieTumbleFaceCount` faces at
   `DieTumbleStepDuration`, jiggling, and lands unturned on the rolled face. It
@@ -486,15 +474,15 @@ agreed has no pill.
      underneath it.
   3. **The phase reveal.** Over `PhaseRevealDuration` the die fades out where
      it stands, the grid and keypad fade in where they will be used, the words
-     change to `Work it out`, and the hint fades out.
+     change to `Work it out`.
 
   Nothing is removed by sliding, and nothing moves except the drawn card.
 - **Solving.** The [working-out grid](working-out-grid.md#behaviour)'s
   behaviour, unchanged, with the caret in the answer row's leftmost box. The
   card stays. `Check it` goes to [answer result](answer-result.md), and that
   is how the panel is left.
-- **Skip.** See [TP-8](#tp-8). The skip goes from wherever the animation has
-  got to, straight to the settled Solving state, with no animation of its own.
+- **No skip.** See [TP-8](#tp-8). A tap anywhere does nothing; the animation
+  always plays to the end.
 - **Back** does nothing, in every phase.
 
 ### How the phases line up with the turn
@@ -514,10 +502,8 @@ The router never sees the phase, so a turn opens one dialog between the board's
 is a `TurnPanelPhase` (`Ready`, `Rolling`, `Solving`), held by a `TurnPanel`
 that starts in `Ready` and refuses any move except one step forward. Missing
 out a phase, stepping back, staying put and going past `Solving` are all
-refused. A tap to [skip the animation](#tp-8) obeys the rule too. It can only
-happen once `Roll` has been pressed, so it is either the one step from
-`Rolling` to `Solving`, or, once the move into Solving has begun, no step at
-all ([how Solving is wired](#how-solving-is-wired)).
+refused. Only the panel's own clock takes the step from `Rolling` to
+`Solving`; [no tap does](#tp-8).
 
 The tumble's faces ([TP-3](#tp-3)) come from `DieTumble.For(roll, rng,
 DieTumbleFaceCount)` in `Core` (#403). It is handed the roll that was already
@@ -547,11 +533,8 @@ front and deals the same card to the grid, behind the grid's fade, before
 either can be seen. The pick-up, the turn-over and the phase reveal then play
 inside `Solving`, from the panel's one clock.
 
-A tap to skip during that move jumps the clock to the settled state and
-takes no step in `Core`, because the panel is already in `Solving`. A tap
-during Rolling takes the one step from `Rolling` to `Solving` and settles in
-the same moment. Either way, the grid takes no tap until the panel has
-settled.
+The grid takes no tap until the panel has settled, at the end of the phase
+reveal.
 
 The grid is the [working-out grid](working-out-grid.md) as it was, a child of
 the panel and laid over the whole of it, so it measures its regions from the
@@ -565,11 +548,6 @@ edge taller and the far edge shorter, seen from `PileCardFlipPerspective`
 (2400 px). The glow goes round the card in the same perspective. How, and the
 rules it keeps, are on the
 [pile card](shared-components.md#the-motion).
-
-A tap counts as a skip only when it both starts and ends on the panel or the
-scrim. The press on the panel's `Roll` ends in a click that reaches the panel
-behind it, and that click is not a tap anywhere: counting it would skip the
-tumble the moment it began.
 
 ### What the corners do
 
@@ -587,7 +565,8 @@ Five, all at 1920 × 1200, static HTML and CSS with no script.
   [`mockups/turn-panel-ready-piles-beside.html`](mockups/turn-panel-ready-piles-beside.html)
 - **Ready, piles above the die, the comparison:**
   [`mockups/turn-panel-ready-piles-above.html`](mockups/turn-panel-ready-piles-above.html)
-- **Rolling, mid-tumble** (the die on a 4, turned 8°, the hint showing):
+- **Rolling, mid-tumble** (the die on a 4, turned 8°; the
+  `Tap anywhere to skip` hint it used to show was taken out in #548):
   [`mockups/turn-panel-rolling.html`](mockups/turn-panel-rolling.html)
 - **Solving**, `331 × 41` turned over across the piles, with the grid and
   keypad as dealt:

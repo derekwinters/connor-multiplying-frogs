@@ -133,6 +133,16 @@ the same table is
 The three shapes are the only shapes: `331 × 41` is the confirmed widest problem
 in the game.
 
+**Invariant:** *(ours)* **no card multiplies by 0 or by 1.** The Easy pile's
+1-digit number is always **2 to 9** — never `68 × 0`, never `68 × 1` — and every
+other number on every card already has at least two digits, so it is 10 or more.
+The floor moved and the ceiling did not: 9 is still the largest 1-digit number
+dealt. Derek's call, after playing it: *"let's make the minimum number be 2.
+Multiplying by 0 and 1 is too easy."* It is the `OneDigitMinimum` the card
+generator draws from, and it is a decision about this game, not a claim about
+what the classroom deck holds
+([#171](https://github.com/derekwinters/connor-multiplying-frogs/issues/171)).
+
 **Invariant:** the roll **selects the pile and does nothing else**. It is not
 how far a frog moves, and it never moves a frog.
 ([Roll and card](ui/roll-and-card.md#invariants))
@@ -311,6 +321,7 @@ They are the project's own, recorded as such so the line stays visible.
 | Rule | What kind | Where it was decided |
 | --- | --- | --- |
 | A game seats **two to four** frogs, not two to eight | A **rule change** — the card says 2–8 | [ADR-0001](../adr/0001-rules-sacred-presentation-ours.md), [#7](https://github.com/derekwinters/connor-multiplying-frogs/issues/7), restated on [#199](https://github.com/derekwinters/connor-multiplying-frogs/issues/199#issuecomment-5239966336) |
+| No card multiplies **by 0 or by 1**; the Easy pile's 1-digit number is 2–9 | **Purely ours** — the board's sample cards do not say either way | [Derek's call](#a-turn), after playing it |
 | **Play continues** past the first frog home | A **gap-fill** — the card says nothing | [Where v1 fills a gap](reference/index.md#where-v1-fills-a-gap-the-board-leaves-open) — Derek's provisional call |
 | A frog that is **home is skipped** in turn order | A **gap-fill**, following from the one above | [Game board](ui/game-board.md#behaviour) |
 | A game can be **ended deliberately**, behind a confirm | **Purely ours** — a cardboard game ends when you close the box | [#186](https://github.com/derekwinters/connor-multiplying-frogs/issues/186), [end-game confirm](ui/end-game-confirm.md#who-may-end-a-game) |
@@ -329,7 +340,8 @@ Named here so that nothing below is read as settled by omission.
   unknown, not chosen — the v1 answer above is a gap-fill, and the question
   stays [open on the reference page](reference/index.md#still-unsettled).
 - **How the problems on the cards are generated.** This page fixes the three
-  shapes and nothing else. What a card may contain within a shape — the ranges,
+  shapes, and that no card multiplies by 0 or 1, and nothing else. What else a
+  card may contain within a shape — the ranges beyond that floor,
   whether carrying is always required, which multipliers the deck avoids — is
   waiting on the full deck being photographed,
   [#171](https://github.com/derekwinters/connor-multiplying-frogs/issues/171).
